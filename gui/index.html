@@ -192,6 +192,7 @@ textarea.input{resize:vertical;min-height:96px}
 .item small{display:block;font-size:13px;color:var(--on-surface-v)}
 .item.on{color:var(--primary);font-weight:500}.item.on svg.i{color:var(--primary)}
 .sheet .search{margin:0 16px 8px}
+.sheet .field{margin:4px 24px 12px}
 .dialog{position:fixed;inset:0;display:none;place-items:center;z-index:30;padding:24px;background:var(--scrim)}
 .dialog.on{display:grid}
 .dialog .box{background:var(--surface-2);border-radius:var(--r-l);padding:24px;width:min(100%,560px);max-height:90vh;display:flex;flex-direction:column;gap:12px}
@@ -317,7 +318,7 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
       <div class="seg" id="sMode"><button data-v="">Preguntar</button><button data-v="gui">Gráfica</button><button data-v="tui">Terminal</button></div>
      </div>
      <div class="switchrow"><div>Arrancar FreeLLMAPI al abrir<small>Si lo apagas, arráncalo tú desde Inicio.</small></div><label class="sw"><input type="checkbox" id="sAuto"><span></span></label></div>
-     <div class="field"><label for="sModel">Modelo del chat</label><input class="input" id="sModel" placeholder="auto"><small>«auto» deja que FreeLLMAPI elija el mejor proveedor libre.</small></div>
+     <div class="field"><label for="sModel">Modelo del chat</label><input class="input" id="sModel" placeholder="auto"><small>«auto» (predeterminado) deja que FreeLLMAPI elija el modelo según el nivel de razonamiento.</small></div>
      <div class="field"><label for="sSystem">Instrucciones para la IA</label><textarea class="input" id="sSystem" rows="3"></textarea></div>
     </div>
     <div class="card">
@@ -348,6 +349,9 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 <div class="sheet" id="modelSheet">
  <div class="handle"></div>
  <h3>Modelo del chat</h3>
+ <div class="field"><label>Nivel de razonamiento</label>
+  <div class="filters" id="levels"><button class="chip" data-l="bajo"><span>Bajo</span></button><button class="chip" data-l="medio"><span>Medio</span></button><button class="chip" data-l="alto"><span>Alto</span></button></div>
+  <small id="levelDesc">Con «auto», FreeLLMAPI elige el modelo según el nivel.</small></div>
  <input class="input search" id="modelSearch" placeholder="Buscar modelo">
  <div class="list" id="modelList"></div>
 </div>
@@ -593,7 +597,7 @@ $('#newChat').onclick=newChat;
 
 /* Modelos */
 async function openModels(){
-  openSheet('#modelSheet');$('#modelSearch').value='';
+  openSheet('#modelSheet');$('#modelSearch').value='';renderLevels();
   $('#modelList').innerHTML='<div class="item">Cargando modelos…</div>';
   try{S.models=await api('models');renderModels()}
   catch(e){$('#modelList').innerHTML=`<div class="item"><div>No pude leer los modelos<small>${esc(e.message)}</small></div></div>`}
@@ -601,11 +605,17 @@ async function openModels(){
 function renderModels(){
   if(!S.models)return;const q=$('#modelSearch').value.toLowerCase();
   $('#modelList').innerHTML=S.models.models.filter(m=>m.toLowerCase().includes(q)).slice(0,400).map(m=>
-    `<button class="item ${m===S.models.current?'on':''}" data-m="${esc(m)}">${icon(m===S.models.current?'i-check':'i-chat')}<div>${esc(m)}${m==='auto'?'<small>FreeLLMAPI elige el mejor proveedor libre</small>':''}</div></button>`).join('');
+    `<button class="item ${m===S.models.current?'on':''}" data-m="${esc(m)}">${icon(m===S.models.current?'i-check':'i-chat')}<div>${esc(m)}${m==='auto'?'<small>Predeterminado: FreeLLMAPI elige según el nivel de razonamiento</small>':''}</div></button>`).join('');
 }
 $('#modelSearch').oninput=renderModels;
 $('#modelList').onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;
   try{await api('model',{model:b.dataset.m});closeSheets();snack('Modelo: '+b.dataset.m);loadState()}catch(e){fail(e)}};
+const LEVELS={bajo:'Rápido: modelos veloces, piensa poco',medio:'Equilibrado: buena calidad sin esperar mucho',alto:'A fondo: los modelos más inteligentes'};
+function renderLevels(){const l=(S.st&&S.st.reasoning)||'medio';
+  $$('#levels .chip').forEach(x=>x.classList.toggle('on',x.dataset.l===l));
+  $('#levelDesc').textContent=LEVELS[l]+'. Con «auto» FreeLLMAPI elige el modelo según este nivel.'}
+$('#levels').onclick=async e=>{const c=e.target.closest('[data-l]');if(!c)return;
+  try{await api('reasoning',{level:c.dataset.l});if(S.st)S.st.reasoning=c.dataset.l;renderLevels();snack('Razonamiento '+c.dataset.l);loadState()}catch(e){fail(e)}};
 $('#modelChip').onclick=openModels;$('#hModel').onclick=openModels;
 
 /* ---------- Diálogos ---------- */
@@ -666,7 +676,7 @@ function renderState(err){
   const acts=[];
   if(!st){cls='bad';txt='Infinito no responde';msg=err?err.message:''}
   else{
-    $('#modelName').textContent=st.model||'auto';
+    $('#modelName').textContent=(!st.model||st.model==='auto')?'auto · '+(st.reasoning||'medio'):st.model;
     if(st.installing){cls='warn';txt='Instalando…';msg='Se instala una sola vez, sin internet.'}
     else if(!st.installed){cls='';txt='No instalado';
       if(st.has_pack)acts.push(['install','filled','i-download','Instalar']);

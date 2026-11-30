@@ -1,5 +1,15 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.3.0:
+
+- El chat elige el modelo por **nivel de razonamiento** de forma predeterminada:
+  bajo (modelos rápidos, `auto:fast`), medio (equilibrado, `auto:balanced`, el
+  nivel inicial) o alto (los más inteligentes, `auto:smart`). También se envía
+  `reasoning_effort` a FreeLLMAPI; si un modelo no lo admite, se repite sin él.
+- Se cambia en la GUI desde el selector de modelo y en la TUI con el botón 🧠,
+  la pestaña Modelos o `/razonamiento bajo|medio|alto`. Si eliges un modelo
+  concreto se respeta y solo cambia cuánto piensa.
+
 Novedades de la 1.2.0:
 
 - Al abrir eliges la GUI (estilo app Android moderna) o la TUI. Comparten la conversación.

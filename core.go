@@ -168,7 +168,8 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 		msgs = append(msgs, h.chatMsg)
 	}
 	base, key := c.endpoint()
-	in := chatStream(ctx, base, key, c.model(), msgs)
+	mdl, effort := c.requestModel()
+	in := chatStream(ctx, base, key, mdl, effort, msgs)
 	out := make(chan chatEvent, 64)
 	go func() {
 		defer close(out)
@@ -639,6 +640,7 @@ type Status struct {
 	Busy       string  `json:"busy,omitempty"`
 	Dashboard  string  `json:"dashboard"`
 	Model      string  `json:"model"`
+	Reasoning  string  `json:"reasoning"`
 	FilesDir   string  `json:"files_dir"`
 	Version    string  `json:"version"`
 }
@@ -673,7 +675,7 @@ func (c *Core) Status() Status {
 		Installed: installed, Running: running, OK: c.ok, Models: c.nModels,
 		Installing: c.installing, InstallErr: c.installErr, HasPack: hasPack(),
 		Busy: c.busy, Dashboard: c.cfg.FreeLLMAPI.Dashboard, Model: c.cfg.ChatModel,
-		FilesDir: filesDir(), Version: version,
+		Reasoning: c.Reasoning(), FilesDir: filesDir(), Version: version,
 	}
 	if s.Model == "" {
 		s.Model = "auto"

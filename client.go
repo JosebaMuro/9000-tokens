@@ -92,34 +92,47 @@ type chatEvent struct {
 }
 
 // chatStream envía una conversación y emite los trozos por el canal.
-func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-chan chatEvent {
+// effort es el reasoning_effort de OpenAI ("low", "medium", "high"); vacío no
+// lo envía. Si el modelo elegido no admite ese campo (HTTP 400 que lo nombra),
+// se repite una vez sin él.
+func chatStream(ctx context.Context, base, key, model, effort string, msgs []chatMsg) <-chan chatEvent {
 	ch := make(chan chatEvent, 64)
 	go func() {
 		defer close(ch)
-		body, _ := json.Marshal(map[string]any{"model": model, "messages": msgs, "stream": true})
-		req, _ := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		if key != "" {
-			req.Header.Set("Authorization", "Bearer "+key)
+		send := func(effort string) (*http.Response, error) {
+			req := map[string]any{"model": model, "messages": msgs, "stream": true}
+			if effort != "" {
+				req["reasoning_effort"] = effort
+			}
+			body, _ := json.Marshal(req)
+			hr, _ := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(body))
+			hr.Header.Set("Content-Type", "application/json")
+			if key != "" {
+				hr.Header.Set("Authorization", "Bearer "+key)
+			}
+			return httpc.Do(hr)
 		}
-		resp, err := httpc.Do(req)
+		resp, err := send(effort)
 		if err != nil {
 			ch <- chatEvent{Err: err}
 			return
 		}
+		var msg string
+		if resp.StatusCode/100 != 2 {
+			msg = errBody(resp)
+			if effort != "" && resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(msg), "reasoning") {
+				if resp, err = send(""); err != nil {
+					ch <- chatEvent{Err: err}
+					return
+				}
+				if resp.StatusCode/100 != 2 {
+					msg = errBody(resp)
+				}
+			}
+		}
 		defer resp.Body.Close()
 		route := resp.Header.Get("X-Infinito-Route")
 		if resp.StatusCode/100 != 2 {
-			b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
-			msg := string(b)
-			var e struct {
-				Error struct {
-					Message string `json:"message"`
-				} `json:"error"`
-			}
-			if json.Unmarshal(b, &e) == nil && e.Error.Message != "" {
-				msg = e.Error.Message
-			}
 			ch <- chatEvent{Err: fmt.Errorf("HTTP %d: %s", resp.StatusCode, short(msg, 400))}
 			return
 		}
@@ -196,6 +209,21 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 		ch <- chatEvent{Done: true}
 	}()
 	return ch
+}
+
+// errBody lee el mensaje de error de una respuesta fallida y la cierra.
+func errBody(resp *http.Response) string {
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
+	var e struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(b, &e) == nil && e.Error.Message != "" {
+		return e.Error.Message
+	}
+	return string(b)
 }
 
 // short recorta un texto largo para mensajes de error.

@@ -129,7 +129,7 @@ func (m *model) viewHome() string {
 	}
 	sb.WriteString(cs.Width(cw-2).Render(content) + "\n")
 
-	chat := sBold.Render("Chat") + "  " + sDim.Render("modelo "+st.Model) + "\n" +
+	chat := sBold.Render("Chat") + "  " + sDim.Render("modelo "+m.core.modelLabel()) + "\n" +
 		sDim.Render(lipgloss.NewStyle().Width(inner).Render("Responde con FreeLLMAPI. Desde el chat puedes generar imágenes, vídeo y voz, y guardar respuestas, código o la conversación entera.")) + "\n" +
 		row(inner, m.btn("home:chat", "Abrir el chat", sBtnPri), m.btn("tab:3", "Elegir modelo", sBtn))
 	sb.WriteString(sCard.Width(cw-2).Render(chat) + "\n")
@@ -145,7 +145,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /sistema TEXTO · /nuevo"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -157,6 +157,8 @@ func (m *model) chatAction(what, arg string) tea.Cmd {
 		return m.newChat()
 	case "model":
 		return m.switchTab(tabModels)
+	case "level":
+		m.cycleLevel()
 	case "focus":
 		return m.ta.Focus()
 	case "image", "video", "audio":
@@ -300,6 +302,16 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		m.core.SetModel(rest)
 		m.setFlash("Modelo: " + rest)
 		m.mlist = nil
+	case "/razonamiento", "/nivel", "/reasoning", "/pensar":
+		if rest == "" {
+			m.cycleLevel()
+			return nil
+		}
+		if err := m.core.SetReasoning(rest); err != nil {
+			m.setFlash(err.Error())
+			return nil
+		}
+		m.setFlash("Razonamiento " + m.core.Reasoning() + ": " + levelDesc(m.core.Reasoning()))
 	case "/sistema", "/system":
 		m.cfg.mu.Lock()
 		m.cfg.ChatSystem = rest
@@ -398,12 +410,12 @@ func (m *model) renderChat() {
 }
 
 func (m *model) viewChat(height int) string {
-	model := m.core.model()
+	model := m.core.modelLabel()
 	state := sOK.Render("●")
 	if !m.st.OK {
 		state = sBad.Render("●")
 	}
-	top := row(m.w, state+" "+sDim.Render("FreeLLMAPI"), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn))
+	top := row(m.w, state+" "+sDim.Render("FreeLLMAPI"), m.btn("chat:level:", "🧠 "+m.core.Reasoning(), sBtn), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn))
 	var actions []string
 	if m.streaming || m.core.Busy() != "" {
 		actions = append(actions, m.btn("chat:stop:", "■ Parar", sBtnBad))
@@ -572,9 +584,18 @@ func (m *model) keyModels(k tea.KeyMsg) tea.Cmd {
 
 func (m *model) viewModels(height int) string {
 	acts := row(m.w, m.btn("mact:filter", "Buscar", sBtn), m.btn("mact:reload", "Recargar", sBtn), m.btn("mact:copy", "Copiar nombre", sBtn))
-	intro := sDim.Render(lipgloss.NewStyle().Width(m.w).Render("En uso: " + m.core.model() + ". «auto» deja que FreeLLMAPI elija el mejor proveedor libre."))
-	out := intro + "\n" + acts + "\n"
-	listH := height - lipgloss.Height(intro) - lipgloss.Height(acts) - 2
+	intro := sDim.Render(lipgloss.NewStyle().Width(m.w).Render("En uso: " + m.core.model() + ". «auto» (predeterminado) elige el modelo según el nivel de razonamiento."))
+	lv := []string{sBold.Render("Razonamiento:")}
+	for _, l := range reasoningLevels {
+		st := sBtn
+		if l == m.core.Reasoning() {
+			st = sBtnPri
+		}
+		lv = append(lv, m.btn("mact:level:"+l, l, st))
+	}
+	levels := row(m.w, lv...) + "\n" + sDim.Render(lipgloss.NewStyle().Width(m.w).Render(levelDesc(m.core.Reasoning())))
+	out := intro + "\n" + levels + "\n" + acts + "\n"
+	listH := height - lipgloss.Height(intro) - lipgloss.Height(levels) - lipgloss.Height(acts) - 3
 	switch {
 	case m.modelsLoading && m.mlist == nil:
 		out += sDim.Render("Cargando modelos de FreeLLMAPI…")
@@ -732,4 +753,17 @@ func (m *model) keySettings(k tea.KeyMsg) tea.Cmd {
 		return m.refresh()
 	}
 	return m.sform.update(k)
+}
+
+// cycleLevel pasa al siguiente nivel de razonamiento (bajo → medio → alto).
+func (m *model) cycleLevel() {
+	cur := m.core.Reasoning()
+	next := reasoningLevels[0]
+	for i, l := range reasoningLevels {
+		if l == cur {
+			next = reasoningLevels[(i+1)%len(reasoningLevels)]
+		}
+	}
+	_ = m.core.SetReasoning(next)
+	m.setFlash("Razonamiento " + next + ": " + levelDesc(next))
 }

@@ -688,6 +688,9 @@ func (m *model) act(id string) tea.Cmd {
 			return m.keyModels(keyRune('c'))
 		case "filter":
 			return m.act("mlist:filter")
+		case "level":
+			_ = m.core.SetReasoning(arg(2))
+			m.setFlash("Razonamiento " + m.core.Reasoning() + ": " + levelDesc(m.core.Reasoning()))
 		}
 	case "sform":
 		f := m.sform

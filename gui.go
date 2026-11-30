@@ -142,6 +142,7 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Idx    *int          `json:"idx"`
 		Name   string        `json:"name"`
 		Model  string        `json:"model"`
+		Level  string        `json:"level"`
 		What   string        `json:"what"`
 		Set    *settingsJSON `json:"settings"`
 	}
@@ -247,6 +248,12 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			m = "auto"
 		}
 		c.SetModel(m)
+		writeJSON(w, map[string]bool{"ok": true})
+	case "reasoning":
+		if err := c.SetReasoning(in.Level); err != nil {
+			writeErr(w, err)
+			return
+		}
 		writeJSON(w, map[string]bool{"ok": true})
 	case "settings":
 		if r.Method == http.MethodPost && in.Set != nil {
