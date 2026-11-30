@@ -1,10 +1,11 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
-Novedades de la 1.2.0:
+Novedades de la 1.3.0:
 
-- Al abrir eliges la GUI (estilo app Android moderna) o la TUI. Comparten la conversación.
-- El chat usa FreeLLMAPI. Desde el chat creas imágenes, vídeo y voz, guardas respuestas y código en archivos y exportas la conversación. Nueva pestaña Archivos.
-- Se quitan OmniRoute, la pasarela integrada y el lanzador de Claude Code.
+- **La IA tiene su propio ordenador**: en el chat puede ejecutar comandos, crear, leer y editar archivos, buscar en internet, leer páginas web y descargar archivos. Antes de ejecutar un comando o borrar algo te pide permiso (Permitir, Permitir siempre o No).
+- **Gestor de proyectos**: cada proyecto tiene su conversación y su carpeta de trabajo (`InfinitoPC/<proyecto>`). Nueva pestaña Proyectos en la GUI y en la TUI, con los archivos que ha creado la IA. Tu conversación anterior sigue en el proyecto General.
+- En Ajustes puedes apagar el ordenador de la IA (solo chat) o dejar que no pida permiso. En la TUI: `/proyecto NOMBRE` y `/agente si|no`.
+- Nueva guía «El ordenador de la IA y los proyectos».
 
 ## Qué descargar
 

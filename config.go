@@ -29,6 +29,12 @@ type Config struct {
 	FreeLLMAPIManual bool `json:"freellmapi_manual,omitempty"`
 	// StartMode: "gui", "tui" o "" (preguntar al abrir).
 	StartMode string `json:"start_mode,omitempty"`
+	// Project: proyecto abierto ("" = general).
+	Project string `json:"project,omitempty"`
+	// AgentOff: el chat no usa herramientas (ordenador propio, internet).
+	AgentOff bool `json:"agent_off,omitempty"`
+	// AgentAuto: no pedir permiso antes de ejecutar comandos o borrar.
+	AgentAuto bool `json:"agent_auto,omitempty"`
 
 	mu   sync.RWMutex
 	path string

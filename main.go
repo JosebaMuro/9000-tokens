@@ -14,7 +14,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.2.0"
+var version = "1.3.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -30,7 +30,9 @@ Uso:
   infinito version         muestra la versión
 
 Los archivos que genera el chat (respuestas, código, imágenes, vídeo y voz)
-se guardan en la carpeta Infinito de tu usuario.
+se guardan en la carpeta Infinito de tu usuario. La IA trabaja en su propio
+«PC»: una carpeta por proyecto en InfinitoPC, donde puede ejecutar comandos,
+crear archivos y usar internet (te pide permiso antes de ejecutar).
 `
 
 func main() {

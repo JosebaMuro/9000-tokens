@@ -46,12 +46,13 @@ var (
 	sBtnBad = lipgloss.NewStyle().Padding(0, 1).Foreground(lipgloss.Color("#FFFFFF")).Background(cBad)
 )
 
-var tabNames = []string{"Inicio", "Chat", "Archivos", "Modelos", "Guías", "Ajustes"}
-var tabShort = []string{"Inicio", "Chat", "Archivos", "Modelos", "Guías", "Ajustes"}
+var tabNames = []string{"Inicio", "Chat", "Proyectos", "Archivos", "Modelos", "Guías", "Ajustes"}
+var tabShort = []string{"Inicio", "Chat", "Proy.", "Archivos", "Modelos", "Guías", "Ajustes"}
 
 const (
 	tabHome = iota
 	tabChat
+	tabProjects
 	tabFiles
 	tabModels
 	tabGuides
@@ -379,6 +380,18 @@ type model struct {
 	streaming bool
 	chatRoute string
 	histLen   int
+	liveTool  *ToolEvent
+
+	// Proyectos
+	projects  []ProjectInfo
+	pcursor   int
+	pinput    textinput.Model
+	pmode     string // "", "new", "rename"
+	pconfirm  string
+	wsPath    string
+	wsEntries []WSEntry
+	wcursor   int
+	pfocusWS  bool
 
 	// Archivos
 	files      []FileInfo
@@ -452,6 +465,8 @@ func (m *model) inputActive() bool {
 		return true
 	case m.tab == tabModels && m.mlist != nil && m.mlist.filtOn:
 		return true
+	case m.tab == tabProjects && m.pmode != "":
+		return true
 	}
 	return false
 }
@@ -473,6 +488,14 @@ func (m *model) switchTab(t int) tea.Cmd {
 		}
 	case tabFiles:
 		m.files = ListFiles()
+	case tabProjects:
+		m.loadProjects()
+		m.pfocusWS = false
+		for i, p := range m.projects {
+			if p.Current {
+				m.pcursor = i
+			}
+		}
 	case tabSettings:
 		m.openSettings()
 	case tabGuides:
@@ -638,6 +661,8 @@ func (m *model) scroll(d int) tea.Cmd {
 		m.mlist.scroll(d)
 	case m.tab == tabFiles:
 		m.fcursor = min(max(0, len(m.files)-1), max(0, m.fcursor+d/3))
+	case m.tab == tabProjects:
+		m.wcursor = min(max(0, len(m.wsEntries)-1), max(0, m.wcursor+d/3))
 	case m.tab == tabSettings && m.sform != nil:
 		m.sform.move(d / 3)
 	}
@@ -665,6 +690,8 @@ func (m *model) act(id string) tea.Cmd {
 		return m.chatAction(arg(1), arg(2))
 	case "file":
 		return m.fileAction(arg(1), arg(2))
+	case "proj":
+		return m.projAction(arg(1), arg(2))
 	case "frow":
 		m.fcursor = num(1)
 		m.confirmDel = ""
@@ -766,6 +793,8 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		return m.keyChat(k)
 	case tabFiles:
 		return m.keyFiles(s)
+	case tabProjects:
+		return m.keyProjects(k)
 	case tabModels:
 		return m.keyModels(k)
 	case tabGuides:
@@ -818,6 +847,8 @@ func (m *model) View() string {
 			body = m.viewChat(bodyH)
 		case tabFiles:
 			body = m.viewFiles(bodyH)
+		case tabProjects:
+			body = m.viewProjects(bodyH)
 		case tabModels:
 			body = m.viewModels(bodyH)
 		case tabGuides:
@@ -845,6 +876,8 @@ func (m *model) footer() string {
 		h = "Enter enviar · Alt+Enter línea · Esc parar · /ayuda"
 	case tabFiles:
 		h = "↑/↓ elegir · Enter abrir · d borrar"
+	case tabProjects:
+		h = "↑/↓ elegir · Enter abrir · n nuevo · r renombrar · d borrar · f carpeta"
 	case tabModels:
 		h = "Toca un modelo para usarlo en el chat"
 	case tabGuides:
@@ -854,7 +887,7 @@ func (m *model) footer() string {
 	}
 	nav := "Tab pestañas · Ctrl+C salir"
 	if !m.inputActive() {
-		nav = "1-6 pestañas · q salir"
+		nav = "1-7 pestañas · q salir"
 	}
 	return lipgloss.NewStyle().MaxWidth(m.w).Render(sHelp.Render(" " + h + " · " + nav))
 }

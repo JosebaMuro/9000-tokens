@@ -12,6 +12,11 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
 - **Archivos y multimedia**: desde el chat creas imágenes, vídeo y voz con
   FreeLLMAPI, guardas respuestas y su código en archivos y exportas la
   conversación. Todo queda en la pestaña Archivos.
+- **Ordenador propio para la IA** (1.3.0): la IA puede ejecutar comandos,
+  crear y editar archivos, buscar en internet y leer webs, en una carpeta de
+  trabajo por proyecto. Te pide permiso antes de ejecutar o borrar.
+- **Gestor de proyectos**: cada proyecto con su conversación y su carpeta
+  (`InfinitoPC/<proyecto>`). Guía: [guias/02-ordenador.md](guias/02-ordenador.md).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>

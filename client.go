@@ -80,8 +80,20 @@ func listModels(ctx context.Context, base, key string) ([]string, error) {
 }
 
 type chatMsg struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string     `json:"role"`
+	Content    string     `json:"content"`
+	ToolCalls  []toolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+// toolCall es una llamada a herramienta en el formato de OpenAI.
+type toolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
 }
 
 type chatEvent struct {
@@ -89,14 +101,34 @@ type chatEvent struct {
 	Route string
 	Err   error
 	Done  bool
+	// Calls: herramientas que pide el modelo (al final de su turno).
+	Calls []toolCall
+	// Tool: un paso del agente (para mostrarlo en la GUI y la TUI).
+	Tool *ToolEvent
 }
 
-// chatStream envía una conversación y emite los trozos por el canal.
-func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-chan chatEvent {
+type toolDelta struct {
+	Index    int    `json:"index"`
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+// chatStream envía una conversación y emite los trozos por el canal. Si se
+// pasan herramientas (tools), al final emite las llamadas que pida el modelo.
+func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg, tools ...any) <-chan chatEvent {
 	ch := make(chan chatEvent, 64)
 	go func() {
 		defer close(ch)
-		body, _ := json.Marshal(map[string]any{"model": model, "messages": msgs, "stream": true})
+		req0 := map[string]any{"model": model, "messages": msgs, "stream": true}
+		if len(tools) > 0 {
+			req0["tools"] = tools
+			req0["tool_choice"] = "auto"
+		}
+		body, _ := json.Marshal(req0)
 		req, _ := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		if key != "" {
@@ -134,7 +166,8 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 				Model   string `json:"model"`
 				Choices []struct {
 					Message struct {
-						Content string `json:"content"`
+						Content   string     `json:"content"`
+						ToolCalls []toolCall `json:"tool_calls"`
 					} `json:"message"`
 				} `json:"choices"`
 			}
@@ -143,9 +176,13 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 				return
 			}
 			ch <- chatEvent{Delta: r.Choices[0].Message.Content}
+			if calls := fixCalls(r.Choices[0].Message.ToolCalls); len(calls) > 0 {
+				ch <- chatEvent{Calls: calls}
+			}
 			ch <- chatEvent{Done: true}
 			return
 		}
+		var calls []toolCall
 		sc := bufio.NewScanner(resp.Body)
 		sc.Buffer(make([]byte, 1<<20), 16<<20)
 		for sc.Scan() {
@@ -161,8 +198,12 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 				Model   string `json:"model"`
 				Choices []struct {
 					Delta struct {
-						Content string `json:"content"`
+						Content   string      `json:"content"`
+						ToolCalls []toolDelta `json:"tool_calls"`
 					} `json:"delta"`
+					Message *struct {
+						ToolCalls []toolCall `json:"tool_calls"`
+					} `json:"message"`
 				} `json:"choices"`
 				Error *struct {
 					Message string `json:"message"`
@@ -180,6 +221,12 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 				ch <- chatEvent{Route: route}
 			}
 			for _, x := range c.Choices {
+				for _, d := range x.Delta.ToolCalls {
+					calls = mergeCall(calls, d)
+				}
+				if x.Message != nil && len(x.Message.ToolCalls) > 0 && len(calls) == 0 {
+					calls = append(calls, x.Message.ToolCalls...)
+				}
 				if x.Delta.Content != "" {
 					select {
 					case ch <- chatEvent{Delta: x.Delta.Content}:
@@ -193,9 +240,55 @@ func chatStream(ctx context.Context, base, key, model string, msgs []chatMsg) <-
 			ch <- chatEvent{Err: err}
 			return
 		}
+		if calls = fixCalls(calls); len(calls) > 0 {
+			ch <- chatEvent{Calls: calls}
+		}
 		ch <- chatEvent{Done: true}
 	}()
 	return ch
+}
+
+// mergeCall junta los trozos de una llamada a herramienta que llegan en streaming.
+func mergeCall(calls []toolCall, d toolDelta) []toolCall {
+	i := d.Index
+	// Algunos proveedores no mandan index: una llamada nueva trae id.
+	if i < 0 || i > len(calls) {
+		i = len(calls)
+	}
+	if d.ID != "" && i < len(calls) && calls[i].ID != "" && calls[i].ID != d.ID {
+		i = len(calls)
+	}
+	for len(calls) <= i {
+		calls = append(calls, toolCall{Type: "function"})
+	}
+	c := &calls[i]
+	if d.ID != "" {
+		c.ID = d.ID
+	}
+	if d.Function.Name != "" && !strings.HasSuffix(c.Function.Name, d.Function.Name) {
+		c.Function.Name += d.Function.Name
+	}
+	c.Function.Arguments += d.Function.Arguments
+	return calls
+}
+
+// fixCalls rellena lo que falte (id, tipo, argumentos vacíos).
+func fixCalls(calls []toolCall) []toolCall {
+	var out []toolCall
+	for i, c := range calls {
+		if c.Function.Name == "" {
+			continue
+		}
+		if c.ID == "" {
+			c.ID = fmt.Sprintf("call_%d_%d", time.Now().UnixNano()%1e9, i)
+		}
+		c.Type = "function"
+		if strings.TrimSpace(c.Function.Arguments) == "" {
+			c.Function.Arguments = "{}"
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // short recorta un texto largo para mensajes de error.
