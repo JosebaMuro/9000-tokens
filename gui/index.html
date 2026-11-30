@@ -192,6 +192,7 @@ textarea.input{resize:vertical;min-height:96px}
 .item small{display:block;font-size:13px;color:var(--on-surface-v)}
 .item.on{color:var(--primary);font-weight:500}.item.on svg.i{color:var(--primary)}
 .sheet .search{margin:0 16px 8px}
+.sheet .field{margin:4px 24px 12px}
 .dialog{position:fixed;inset:0;display:none;place-items:center;z-index:30;padding:24px;background:var(--scrim)}
 .dialog.on{display:grid}
 .dialog .box{background:var(--surface-2);border-radius:var(--r-l);padding:24px;width:min(100%,560px);max-height:90vh;display:flex;flex-direction:column;gap:12px}
@@ -204,6 +205,40 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 .snack.on{opacity:1;transform:translate(-50%,0)}
 @media (min-width:840px){.snack{bottom:24px}}
 .hide{display:none!important}
+
+/* Agente: pasos y permisos */
+.step{max-width:min(100%,760px);border:1px solid var(--outline-v);background:var(--surface-1);border-radius:14px;margin:4px 0;font-size:14px;overflow:hidden}
+.step summary{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;list-style:none;color:var(--on-surface-v)}
+.step summary::-webkit-details-marker{display:none}
+.step summary svg.i{width:18px;height:18px;color:var(--primary)}
+.step summary .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:13px}
+.step.fail summary svg.i{color:var(--error)}
+.step pre{margin:0;padding:10px 12px;border-top:1px solid var(--outline-v);background:var(--code-bg);font-size:12px;line-height:1.45;max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.step .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--primary);border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ask{border:2px solid var(--primary);background:var(--primary-c);color:var(--on-primary-c);border-radius:16px;padding:12px 16px;margin:6px 0;max-width:min(100%,760px)}
+.ask b{display:block;margin-bottom:4px}
+.ask code{display:block;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--surface);color:var(--on-surface);border-radius:8px;padding:8px 10px;margin:6px 0 10px}
+.titlebtn{border:0;background:transparent;display:flex;align-items:center;gap:6px;min-width:0;flex:1;cursor:pointer;padding:0;text-align:left}
+.titlebtn h1{flex:none;max-width:100%}
+.titlebtn small{font-size:12px;color:var(--on-surface-v);display:block}
+.titlebtn svg.i{color:var(--on-surface-v);width:20px;height:20px}
+
+/* Proyectos */
+.proj{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 16px;border:1px solid var(--outline-v);background:var(--surface-1);border-radius:var(--r-m);margin:8px 0;cursor:pointer}
+.proj.on{border:2px solid var(--primary);background:var(--primary-c);color:var(--on-primary-c)}
+.proj .ic{width:40px;height:40px;border-radius:12px;background:var(--secondary-c);color:var(--on-secondary-c);display:grid;place-items:center;flex:none}
+.proj.on .ic{background:var(--primary);color:var(--on-primary)}
+.proj .tx{flex:1;min-width:0}
+.proj .tx b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .tx small{display:block;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:14px;margin:4px 0 8px}
+.crumbs button{border:0;background:transparent;color:var(--primary);cursor:pointer;padding:4px 6px;border-radius:6px;font-weight:500}
+.wsl{border:1px solid var(--outline-v);border-radius:var(--r-m);overflow:hidden;background:var(--surface-1)}
+.wsl .item{min-height:48px;padding:8px 16px;font-size:15px;border-top:1px solid var(--outline-v)}
+.wsl .item:first-child{border-top:0}
+.wsl .item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsl .item small{flex:none}
 </style>
 </head>
 <body>
@@ -234,12 +269,19 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
  <symbol id="i-new" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+ <symbol id="i-pc" viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></symbol>
+ <symbol id="i-web" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13z"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
 </svg>
 
 <div class="app">
  <nav class="nav" id="nav">
   <button data-p="chat" class="on"><span class="pill"><svg class="i"><use href="#i-chat"/></svg></span>Chat</button>
+  <button data-p="projects"><span class="pill"><svg class="i"><use href="#i-pc"/></svg></span>Proyectos</button>
   <button data-p="home"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Inicio</button>
   <button data-p="files"><span class="pill"><svg class="i"><use href="#i-folder"/></svg></span>Archivos</button>
   <button data-p="settings"><span class="pill"><svg class="i"><use href="#i-tune"/></svg></span>Ajustes</button>
@@ -248,7 +290,7 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
   <!-- Chat -->
   <section class="page on" id="p-chat">
    <div class="top">
-    <h1>Infinito</h1>
+    <button class="titlebtn" id="projTitle" title="Cambiar de proyecto"><div style="min-width:0"><h1 id="projName">Infinito</h1><small id="projSub">Proyecto</small></div><svg class="i"><use href="#i-expand"/></svg></button>
     <button class="chip" id="modelChip" title="Elegir modelo"><span class="dot" id="chatDot"></span><span id="modelName">auto</span><svg class="i"><use href="#i-expand"/></svg></button>
     <button class="ib" id="newChat" title="Nueva conversación"><svg class="i"><use href="#i-new"/></svg></button>
    </div>
@@ -265,6 +307,23 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
    </div>
   </section>
 
+  <!-- Proyectos -->
+  <section class="page" id="p-projects">
+   <div class="top"><h1>Proyectos</h1><button class="ib" id="wsOpen" title="Abrir la carpeta"><svg class="i"><use href="#i-open"/></svg></button><button class="ib" id="projRefresh" title="Recargar"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+   <div class="scroll"><div class="wrap">
+    <div class="card hero">
+     <h2>El ordenador de la IA</h2>
+     <p>Cada proyecto tiene su conversación y su carpeta de trabajo. En el chat, la IA puede crear y editar archivos ahí, ejecutar comandos y buscar en internet.</p>
+     <div class="row"><button class="btn filled" id="projNew"><svg class="i"><use href="#i-add"/></svg>Nuevo proyecto</button></div>
+    </div>
+    <div id="projList"></div>
+    <h3 style="margin:20px 4px 4px;font-weight:500;font-size:16px">Carpeta de trabajo · <span id="wsProj"></span></h3>
+    <div class="kv" id="wsRoot" style="margin:0 4px"></div>
+    <div class="crumbs" id="wsCrumbs"></div>
+    <div class="wsl" id="wsList"></div>
+   </div></div>
+  </section>
+
   <!-- Inicio -->
   <section class="page" id="p-home">
    <div class="top"><h1>Inicio</h1><button class="ib" id="homeRefresh" title="Comprobar"><svg class="i"><use href="#i-refresh"/></svg></button></div>
@@ -278,7 +337,7 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
     </div>
     <div class="card">
      <h3>Qué puedes hacer en el chat</h3>
-     <p>Pulsa <b>+</b> junto al cuadro de texto para generar imágenes, vídeo o voz, guardar la última respuesta, guardar su código en archivos o exportar toda la conversación. Todo queda en Archivos.</p>
+     <p>La IA tiene su propio ordenador: puede ejecutar comandos, crear archivos en la carpeta del proyecto y buscar en internet (te pide permiso antes de ejecutar). Pulsa <b>+</b> junto al cuadro de texto para generar imágenes, vídeo o voz, guardar la última respuesta, guardar su código en archivos o exportar toda la conversación. Todo queda en Archivos.</p>
      <div class="row"><button class="btn filled" data-go="chat"><svg class="i"><use href="#i-chat"/></svg>Ir al chat</button><button class="btn tonal" id="hModel"><svg class="i"><use href="#i-list"/></svg>Elegir modelo</button></div>
     </div>
     <div class="card">
@@ -317,8 +376,13 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
       <div class="seg" id="sMode"><button data-v="">Preguntar</button><button data-v="gui">Gráfica</button><button data-v="tui">Terminal</button></div>
      </div>
      <div class="switchrow"><div>Arrancar FreeLLMAPI al abrir<small>Si lo apagas, arráncalo tú desde Inicio.</small></div><label class="sw"><input type="checkbox" id="sAuto"><span></span></label></div>
-     <div class="field"><label for="sModel">Modelo del chat</label><input class="input" id="sModel" placeholder="auto"><small>«auto» deja que FreeLLMAPI elija el mejor proveedor libre.</small></div>
+     <div class="field"><label for="sModel">Modelo del chat</label><input class="input" id="sModel" placeholder="auto"><small>«auto» (predeterminado) deja que FreeLLMAPI elija el modelo según el nivel de razonamiento.</small></div>
      <div class="field"><label for="sSystem">Instrucciones para la IA</label><textarea class="input" id="sSystem" rows="3"></textarea></div>
+    </div>
+    <div class="card">
+     <h3>Ordenador propio e internet</h3>
+     <div class="switchrow"><div>Dejar que la IA use su ordenador<small>Puede ejecutar comandos, trabajar con archivos en la carpeta del proyecto, buscar en internet y leer webs.</small></div><label class="sw"><input type="checkbox" id="sAgent"><span></span></label></div>
+     <div class="switchrow"><div>No pedir permiso<small>Si lo activas, ejecuta comandos y borra archivos sin preguntarte. Hazlo solo si te fías.</small></div><label class="sw"><input type="checkbox" id="sAgentAuto"><span></span></label></div>
     </div>
     <div class="card">
      <h3>Conexión</h3>
@@ -342,14 +406,23 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
   <button class="item" data-tool="save"><svg class="i"><use href="#i-save"/></svg><div>Guardar la última respuesta<small>Como archivo Markdown (.md)</small></div></button>
   <button class="item" data-tool="code"><svg class="i"><use href="#i-code"/></svg><div>Guardar el código de la respuesta<small>Cada bloque en su archivo (.py, .js, .html…)</small></div></button>
   <button class="item" data-tool="export"><svg class="i"><use href="#i-doc"/></svg><div>Exportar la conversación<small>Toda la charla en un .md</small></div></button>
-  <button class="item" data-tool="new"><svg class="i"><use href="#i-new"/></svg><div>Nueva conversación</div></button>
+  <button class="item" data-tool="new"><svg class="i"><use href="#i-new"/></svg><div>Nueva conversación<small>Vacía el chat de este proyecto</small></div></button>
+  <button class="item" data-tool="projects"><svg class="i"><use href="#i-pc"/></svg><div>Proyectos y carpeta de trabajo<small>Cambia de proyecto o mira lo que ha creado la IA</small></div></button>
  </div>
 </div>
 <div class="sheet" id="modelSheet">
  <div class="handle"></div>
  <h3>Modelo del chat</h3>
+ <div class="field"><label>Nivel de razonamiento</label>
+  <div class="filters" id="levels"><button class="chip" data-l="bajo"><span>Bajo</span></button><button class="chip" data-l="medio"><span>Medio</span></button><button class="chip" data-l="alto"><span>Alto</span></button></div>
+  <small id="levelDesc">Con «auto», FreeLLMAPI elige el modelo según el nivel.</small></div>
  <input class="input search" id="modelSearch" placeholder="Buscar modelo">
  <div class="list" id="modelList"></div>
+</div>
+<div class="sheet" id="projSheet">
+ <div class="handle"></div>
+ <h3>Proyecto</h3>
+ <div class="list" id="projSheetList"></div>
 </div>
 <div class="dialog" id="dlg"><div class="box"><h3 id="dlgTitle"></h3><div class="body" id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
 <div class="snack" id="snack"></div>
@@ -368,7 +441,7 @@ const AND = window.Android || null;
 const KIND = {image:{icon:'i-image',label:'Imagen',ph:'Describe la imagen que quieres',busy:'Creando la imagen…'},
               video:{icon:'i-movie',label:'Vídeo',ph:'Describe el vídeo que quieres',busy:'Creando el vídeo… puede tardar varios minutos'},
               audio:{icon:'i-voice',label:'Voz',ph:'Escribe el texto que quieres oír',busy:'Creando la voz…'}};
-const S = {page:'chat', hist:[], st:null, mode:'', streaming:null, partial:'', route:'', pending:null, files:[], fkind:'', models:null, settings:null, abort:null};
+const S = {page:'chat', hist:[], st:null, mode:'', streaming:null, partial:'', route:'', pending:null, files:[], fkind:'', models:null, settings:null, abort:null, live:[], projects:null, wsPath:''};
 
 function icon(id){return `<svg class="i"><use href="#${id}"/></svg>`}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -396,7 +469,7 @@ function go(p){
   S.page=p;
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
-  if(p==='files')loadFiles(); if(p==='settings')loadSettings(); if(p==='home')loadState();
+  if(p==='files')loadFiles(); if(p==='projects')loadProjects(); if(p==='settings')loadSettings(); if(p==='home')loadState();
   if(p==='chat')setTimeout(()=>scrollBottom(true),0);
 }
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -453,6 +526,19 @@ function fileActs(f){
     (AND&&AND.saveFile?`<button class="ib" title="Guardar en Descargas" data-savef="${esc(f)}">${icon('i-download')}</button>`
          :`<a class="ib" title="Descargar" href="${fileURL(f,1)}" download="${esc(f)}">${icon('i-download')}</a>`);
 }
+const TOOLICON={run_command:'i-term',web_search:'i-search',fetch_url:'i-web',download_file:'i-download',delete_path:'i-delete',list_files:'i-folder',read_file:'i-file',write_file:'i-edit',edit_file:'i-edit'};
+function stepHTML(name,title,result,failed,running){
+  const ic=failed?'i-warn':(TOOLICON[name]||'i-code');
+  const head=`<summary>${running?'<span class="spin"></span>':icon(ic)}<span class="t">${esc(title||name)}</span>${result?icon('i-expand'):''}</summary>`;
+  return `<details class="step${failed?' fail':''}">${head}${result?`<pre>${esc(result)}</pre>`:''}</details>`;
+}
+function askHTML(ev){
+  const what={run_command:'quiere ejecutar este comando',delete_path:'quiere borrar'}[ev.name]||'quiere hacer esto';
+  return `<div class="ask"><b>La IA ${what}:</b><code>${esc(ev.title.replace(/^(Ejecutar|Borrar): /,''))}</code>
+    <div class="row"><button class="btn filled" data-approve="yes" data-id="${esc(ev.id)}">${icon('i-check')}Permitir</button>
+    <button class="btn tonal" data-approve="always" data-id="${esc(ev.id)}">Permitir siempre</button>
+    <button class="btn text" data-approve="no" data-id="${esc(ev.id)}">No</button></div></div>`;
+}
 function renderChat(){
   const stick = S.stick!==false;
   const h=S.hist; let html='';
@@ -461,12 +547,16 @@ function renderChat(){
       <div class="sugs">
        <button class="sug" data-sug="Explícame de forma sencilla cómo funciona una red neuronal">${icon('i-chat')}<span>Explícame cómo funciona una red neuronal</span></button>
        <button class="sug" data-sug="Escribe un script en Python que renombre todas las fotos de una carpeta con su fecha">${icon('i-code')}<span>Un script en Python para renombrar fotos</span></button>
+       <button class="sug" data-sug="Busca en internet las noticias de tecnología de hoy y resúmelas en 5 puntos con sus enlaces">${icon('i-web')}<span>Buscar en internet las noticias de hoy</span></button>
+       <button class="sug" data-sug="Crea una página web con un contador de clics, guárdala en la carpeta del proyecto y comprueba que el archivo está bien">${icon('i-pc')}<span>Crear una web en su ordenador</span></button>
        <button class="sug" data-mode-sug="image" data-sug="Un faro en un acantilado al atardecer, estilo acuarela">${icon('i-image')}<span>Crear una imagen de un faro al atardecer</span></button>
        <button class="sug" data-mode-sug="audio" data-sug="Hola, soy Infinito. Puedo leer en voz alta lo que escribas.">${icon('i-voice')}<span>Convertir un texto en voz</span></button>
       </div></div>`;
   }
   h.forEach((m,i)=>{
     if(m.role==='user'){html+=`<div class="msg user"><div class="bubble">${esc(m.content)}</div></div>`;return}
+    if(m.kind==='tool'){html+=`<div class="msg bot">${stepHTML(m.tool,m.title,m.content,m.failed)}</div>`;return}
+    if(m.role==='assistant'&&!m.content&&!(m.files&&m.files.length))return;
     if(m.kind==='error'){html+=`<div class="msg bot err"><div class="bubble"><b>No hubo respuesta</b><br>${esc(m.content)}<br><small>${esc(m.hint||'')}</small></div></div>`;return}
     if(m.files&&m.files.length){
       html+=`<div class="msg bot"><div class="bubble media">${m.files.map(f=>mediaHTML(f)+`<div class="fname">${esc(f)}</div>`).join('')}</div>
@@ -477,7 +567,15 @@ function renderChat(){
   });
   if(S.streaming){
     html+=`<div class="msg user"><div class="bubble">${esc(S.streaming)}</div></div>`;
-    html+=`<div class="msg bot"><div class="bubble">${S.partial?md(S.partial)+'<span class="cursor"></span>':'<span class="typing"><i></i><i></i><i></i></span>'}</div><div class="meta">FreeLLMAPI${S.route?' · '+esc(S.route):''}</div></div>`;
+    const segs=S.live;let inner='';
+    segs.forEach((g,k)=>{
+      if(g.t==='text'){if(g.s.trim())inner+=`<div class="msg bot"><div class="bubble">${md(g.s)}${k===segs.length-1?'<span class="cursor"></span>':''}</div></div>`}
+      else if(g.ev.phase==='ask')inner+=`<div class="msg bot">${askHTML(g.ev)}</div>`;
+      else inner+=`<div class="msg bot">${stepHTML(g.ev.name,g.ev.title,g.ev.phase==='end'?g.ev.result:'',g.ev.failed,g.ev.phase==='start')}</div>`;
+    });
+    const last=segs[segs.length-1];
+    if(!last||(last.t==='text'&&!last.s.trim())||(last.t==='tool'&&last.ev.phase==='end'))inner+=`<div class="msg bot"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
+    html+=inner+`<div class="msg bot"><div class="meta">FreeLLMAPI${S.route?' · '+esc(S.route):''}</div></div>`;
   }
   if(S.pending){
     html+=`<div class="msg user"><div class="bubble">${esc(S.pending.prompt)}</div></div>`;
@@ -529,7 +627,7 @@ async function send(){
     catch(e){if(!/context canceled/.test(e.message))fail(e)}
     S.pending=null;await loadHistory();updateSend();return;
   }
-  S.streaming=text;S.partial='';S.route='';renderChat();updateSend();
+  S.streaming=text;S.partial='';S.route='';S.live=[];renderChat();updateSend();
   const ac=new AbortController();S.abort=ac;
   try{
     const r=await fetch('/app/api/chat',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:JSON.stringify({text}),signal:ac.signal});
@@ -541,14 +639,15 @@ async function send(){
       let i;while((i=buf.indexOf('\n'))>=0){
         const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
         let ev;try{ev=JSON.parse(line)}catch(e){continue}
-        if(ev.delta)S.partial+=ev.delta;
+        if(ev.delta){S.partial+=ev.delta;const l=S.live[S.live.length-1];if(l&&l.t==='text')l.s+=ev.delta;else S.live.push({t:'text',s:ev.delta})}
+        if(ev.tool){const i=S.live.findIndex(g=>g.t==='tool'&&g.ev.id===ev.tool.id);if(i>=0)S.live[i].ev=ev.tool;else S.live.push({t:'tool',ev:ev.tool});t=0}
         if(ev.route)S.route=ev.route;
         if(ev.error&&!/context canceled/.test(ev.error))snack(ev.hint||ev.error);
       }
       const now=Date.now();if(now-t>60){t=now;renderChat()}
     }
   }catch(e){if(e.name!=='AbortError')fail(e)}
-  S.streaming=null;S.abort=null;S.partial='';
+  S.streaming=null;S.abort=null;S.partial='';S.live=[];
   await loadHistory();updateSend();
 }
 async function stop(){
@@ -559,6 +658,8 @@ async function stop(){
 /* Delegación de clics en el chat */
 msgsEl.addEventListener('click',async e=>{
   const t=e.target.closest('button,img,a');if(!t)return;
+  if(t.dataset.approve){t.closest('.ask').querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{await api('approve',{id:t.dataset.id,answer:t.dataset.approve});if(t.dataset.approve==='always')snack('Ya no te preguntará (puedes cambiarlo en Ajustes)')}catch(e){fail(e)}return}
   if(t.dataset.copy!==undefined){copy(t.closest('.codeblk').querySelector('code').textContent);return}
   if(t.dataset.copymsg){copy(S.hist[+t.dataset.copymsg].content);return}
   if(t.dataset.savemsg){try{const r=await api('save',{idx:+t.dataset.savemsg});snack('Guardada como '+r.names[0])}catch(e){fail(e)}return}
@@ -581,6 +682,7 @@ $$('#toolSheet [data-mode]').forEach(b=>b.onclick=()=>{closeSheets();setMode(b.d
 $$('#toolSheet [data-tool]').forEach(b=>b.onclick=async()=>{
   closeSheets();const t=b.dataset.tool;
   if(t==='new'){newChat();return}
+  if(t==='projects'){go('projects');return}
   try{const r=await api(t,{});snack((r.names.length>1?r.names.length+' archivos guardados: ':'Guardado: ')+r.names.join(', '))}catch(e){fail(e)}
 });
 async function newChat(){
@@ -593,7 +695,7 @@ $('#newChat').onclick=newChat;
 
 /* Modelos */
 async function openModels(){
-  openSheet('#modelSheet');$('#modelSearch').value='';
+  openSheet('#modelSheet');$('#modelSearch').value='';renderLevels();
   $('#modelList').innerHTML='<div class="item">Cargando modelos…</div>';
   try{S.models=await api('models');renderModels()}
   catch(e){$('#modelList').innerHTML=`<div class="item"><div>No pude leer los modelos<small>${esc(e.message)}</small></div></div>`}
@@ -601,11 +703,17 @@ async function openModels(){
 function renderModels(){
   if(!S.models)return;const q=$('#modelSearch').value.toLowerCase();
   $('#modelList').innerHTML=S.models.models.filter(m=>m.toLowerCase().includes(q)).slice(0,400).map(m=>
-    `<button class="item ${m===S.models.current?'on':''}" data-m="${esc(m)}">${icon(m===S.models.current?'i-check':'i-chat')}<div>${esc(m)}${m==='auto'?'<small>FreeLLMAPI elige el mejor proveedor libre</small>':''}</div></button>`).join('');
+    `<button class="item ${m===S.models.current?'on':''}" data-m="${esc(m)}">${icon(m===S.models.current?'i-check':'i-chat')}<div>${esc(m)}${m==='auto'?'<small>Predeterminado: FreeLLMAPI elige según el nivel de razonamiento</small>':''}</div></button>`).join('');
 }
 $('#modelSearch').oninput=renderModels;
 $('#modelList').onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;
   try{await api('model',{model:b.dataset.m});closeSheets();snack('Modelo: '+b.dataset.m);loadState()}catch(e){fail(e)}};
+const LEVELS={bajo:'Rápido: modelos veloces, piensa poco',medio:'Equilibrado: buena calidad sin esperar mucho',alto:'A fondo: los modelos más inteligentes'};
+function renderLevels(){const l=(S.st&&S.st.reasoning)||'medio';
+  $$('#levels .chip').forEach(x=>x.classList.toggle('on',x.dataset.l===l));
+  $('#levelDesc').textContent=LEVELS[l]+'. Con «auto» FreeLLMAPI elige el modelo según este nivel.'}
+$('#levels').onclick=async e=>{const c=e.target.closest('[data-l]');if(!c)return;
+  try{await api('reasoning',{level:c.dataset.l});if(S.st)S.st.reasoning=c.dataset.l;renderLevels();snack('Razonamiento '+c.dataset.l);loadState()}catch(e){fail(e)}};
 $('#modelChip').onclick=openModels;$('#hModel').onclick=openModels;
 
 /* ---------- Diálogos ---------- */
@@ -657,6 +765,77 @@ $('#filesRefresh').onclick=loadFiles;
 $('#openFolder').onclick=async()=>{try{await api('open',{});snack('Abriendo la carpeta')}catch(e){fail(e)}};
 if(AND)$('#openFolder').classList.add('hide');
 
+/* ---------- Proyectos ---------- */
+async function loadProjects(){
+  try{S.projects=(await api('projects')).projects;renderProjects();loadWS(S.wsPath)}catch(e){fail(e)}
+}
+function projRow(p,sheet){
+  const sub=p.messages+(p.messages===1?' mensaje':' mensajes')+' · '+p.workspace;
+  const acts=sheet?'':`<button class="ib" title="Renombrar" data-prename="${esc(p.id)}">${icon('i-edit')}</button>`+(p.id==='general'?'':`<button class="ib" title="Borrar" data-pdel="${esc(p.id)}">${icon('i-delete')}</button>`);
+  return `<div class="proj ${p.current?'on':''}" data-pswitch="${esc(p.id)}"><div class="ic">${icon(p.current?'i-check':'i-pc')}</div><div class="tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></div>${acts}</div>`;
+}
+function renderProjects(){
+  if(!S.projects)return;
+  $('#projList').innerHTML=S.projects.map(p=>projRow(p)).join('');
+  $('#projSheetList').innerHTML='<div style="padding:0 16px">'+S.projects.map(p=>projRow(p,true)).join('')+
+    `</div><button class="item" data-pnew>${icon('i-add')}<div>Nuevo proyecto</div></button><button class="item" data-pmanage>${icon('i-pc')}<div>Gestionar proyectos</div></button>`;
+}
+async function switchProject(id){
+  try{S.projects=(await api('project',{what:'switch',id})).projects;S.wsPath='';renderProjects();closeSheets();
+    const p=S.projects.find(x=>x.current);snack('Proyecto: '+(p?p.name:id));S.hist=[];await loadHistory();loadState();if(S.page==='projects')loadWS('')}catch(e){fail(e)}
+}
+function newProject(){
+  dialog('Nuevo proyecto',`<div class="field" style="margin:0"><label for="pName">Nombre</label><input class="input" id="pName" placeholder="Por ejemplo: Web de la tienda" maxlength="60"><small>Tendrá su propia conversación y su carpeta de trabajo.</small></div>`,
+    [['Cancelar','text'],['Crear','filled',async()=>{const n=$('#pName').value;
+      try{S.projects=(await api('project',{what:'create',name:n})).projects;S.wsPath='';renderProjects();S.hist=[];await loadHistory();loadState();loadWS('');snack('Proyecto creado');go('chat')}catch(e){fail(e)}}]]);
+  setTimeout(()=>{const i=$('#pName');if(i){i.focus();i.onkeydown=e=>{if(e.key==='Enter')$('#dlgActs .filled').click()}}},50);
+}
+function renameProject(id){
+  const p=S.projects.find(x=>x.id===id);
+  dialog('Renombrar proyecto',`<div class="field" style="margin:0"><label for="pName">Nombre</label><input class="input" id="pName" maxlength="60" value="${esc(p?p.name:'')}"><small>La carpeta de trabajo no cambia de sitio.</small></div>`,
+    [['Cancelar','text'],['Guardar','filled',async()=>{try{S.projects=(await api('project',{what:'rename',id,name:$('#pName').value})).projects;renderProjects();loadState()}catch(e){fail(e)}}]]);
+}
+function deleteProject(id){
+  const p=S.projects.find(x=>x.id===id);
+  dialog('¿Borrar «'+(p?p.name:id)+'»?',`Se borra su conversación. <label class="switchrow" style="margin:12px 0 0"><span>Borrar también su carpeta de trabajo<small>${esc(p?p.workspace:'')}</small></span><span class="sw"><input type="checkbox" id="pFiles"><span></span></span></label>`,
+    [['Cancelar','text'],['Borrar','danger',async()=>{const files=$('#pFiles').checked;
+      try{S.projects=(await api('project',{what:'delete',id,files})).projects;renderProjects();S.wsPath='';loadWS('');await loadHistory();loadState();snack('Proyecto borrado')}catch(e){fail(e)}}]]);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-pswitch],[data-prename],[data-pdel],[data-pnew],[data-pmanage]');if(!t)return;
+  if(t.dataset.prename){e.stopPropagation();renameProject(t.dataset.prename);return}
+  if(t.dataset.pdel){e.stopPropagation();deleteProject(t.dataset.pdel);return}
+  if(t.dataset.pnew!==undefined){closeSheets();newProject();return}
+  if(t.dataset.pmanage!==undefined){closeSheets();go('projects');return}
+  if(t.dataset.pswitch){const p=(S.projects||[]).find(x=>x.id===t.dataset.pswitch);if(p&&p.current){closeSheets();if(S.page!=='chat'&&t.closest('#projSheet'))go('chat');return}
+    if(busy()){snack('Espera a que termine la respuesta');return}switchProject(t.dataset.pswitch)}
+});
+$('#projTitle').onclick=async()=>{openSheet('#projSheet');try{S.projects=(await api('projects')).projects;renderProjects()}catch(e){fail(e)}};
+$('#projNew').onclick=newProject;
+$('#projRefresh').onclick=loadProjects;
+$('#wsOpen').onclick=async()=>{try{await api('project',{what:'open'});snack('Abriendo la carpeta')}catch(e){fail(e)}};
+if(AND)$('#wsOpen').classList.add('hide');
+function wsURL(p,dl){return '/app/ws/'+p.split('/').map(encodeURIComponent).join('/')+'?t='+encodeURIComponent(TOKEN)+(dl?'&dl=1':'')}
+async function loadWS(path){
+  try{
+    const r=await api('ws?path='+encodeURIComponent(path||''));S.wsPath=path||'';
+    $('#wsProj').textContent=r.project;$('#wsRoot').textContent=r.root;
+    const parts=S.wsPath?S.wsPath.split('/'):[];
+    $('#wsCrumbs').innerHTML=`<button data-wsdir="">${icon('i-pc')}</button>`+parts.map((x,i)=>`<span>/</span><button data-wsdir="${esc(parts.slice(0,i+1).join('/'))}">${esc(x)}</button>`).join('');
+    $('#wsList').innerHTML=r.entries.length?r.entries.map(e=>`<button class="item" ${e.dir?`data-wsdir="${esc(e.path)}"`:`data-wsfile="${esc(e.path)}"`}>${icon(e.dir?'i-folder':({image:'i-image',video:'i-movie',audio:'i-voice'}[e.kind]||'i-file'))}<span class="nm">${esc(e.name)}</span><small>${e.dir?'':size(e.size)}</small></button>`).join('')
+      :`<div class="item" style="color:var(--on-surface-v)">Vacía. Pide algo a la IA en el chat, por ejemplo «crea una web sencilla con un contador».</div>`;
+  }catch(e){fail(e)}
+}
+$('#p-projects').addEventListener('click',async e=>{
+  const d=e.target.closest('[data-wsdir]');if(d){loadWS(d.dataset.wsdir);return}
+  const f=e.target.closest('[data-wsfile]');if(!f)return;const p=f.dataset.wsfile;const k=kindOf(p);let body='';
+  if(k==='text'){try{const r=await fetch(wsURL(p));const t=await r.text();body=`<pre class="log">${esc(t.slice(0,200000))}</pre>`}catch(e){body=esc(e.message)}}
+  else if(k==='image')body=`<div class="media"><img src="${wsURL(p)}" alt=""></div>`;
+  else if(k==='video')body=`<div class="media"><video src="${wsURL(p)}" controls playsinline></video></div>`;
+  else body=`<div class="media"><audio src="${wsURL(p)}" controls></audio></div>`;
+  dialog(p,body,[[icon('i-download')+'Descargar','tonal',null,wsURL(p,1)],['Cerrar','filled']]);
+});
+
 /* ---------- Inicio ---------- */
 async function loadState(){
   try{S.st=await api('state');renderState()}catch(e){S.st=null;renderState(e)}
@@ -666,7 +845,9 @@ function renderState(err){
   const acts=[];
   if(!st){cls='bad';txt='Infinito no responde';msg=err?err.message:''}
   else{
-    $('#modelName').textContent=st.model||'auto';
+    $('#modelName').textContent=(!st.model||st.model==='auto')?'auto · '+(st.reasoning||'medio'):st.model;
+    $('#projName').textContent=st.project||'General';$('#projSub').textContent=st.agent?'Proyecto · con ordenador e internet':'Proyecto · solo chat';
+    if(S.projId&&S.projId!==st.project_id&&!busy())loadHistory();S.projId=st.project_id;
     if(st.installing){cls='warn';txt='Instalando…';msg='Se instala una sola vez, sin internet.'}
     else if(!st.installed){cls='';txt='No instalado';
       if(st.has_pack)acts.push(['install','filled','i-download','Instalar']);
@@ -682,7 +863,7 @@ function renderState(err){
     }
     $('#hProg').classList.toggle('hide',!st.installing);
     $('#hBar').style.width=Math.round((st.progress||0)*100)+'%';$('#hPct').textContent=Math.round((st.progress||0)*100)+' %';
-    $('#hInfo').innerHTML=`Versión ${esc(st.version)}<br>Archivos en ${esc(st.files_dir)}<br>Panel de FreeLLMAPI: ${esc(st.dashboard)}`;
+    $('#hInfo').innerHTML=`Versión ${esc(st.version)}<br>Proyecto: ${esc(st.project)} (${esc(st.workspace)})<br>Archivos en ${esc(st.files_dir)}<br>Panel de FreeLLMAPI: ${esc(st.dashboard)}`;
     if(st.outdated)msg='Este Infinito trae una versión más nueva de FreeLLMAPI. Pulsa Actualizar: tus claves se conservan.';
   }
   dot.className='dot '+cls;cd.className='dot '+cls;$('#hState').textContent=txt;$('#hMsg').textContent=msg;
@@ -708,13 +889,14 @@ function fillSettings(){
   $$('#sMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===(s.start_mode||'')));
   $('#sAuto').checked=s.autostart;$('#sModel').value=s.model;$('#sSystem').value=s.system;
   $('#sURL').value=s.url;$('#sKey').value=s.api_key;$('#sPort').value=s.gui_port;
+  $('#sAgent').checked=s.agent;$('#sAgentAuto').checked=s.agent_auto;
 }
 $('#sMode').onclick=e=>{const b=e.target.closest('button');if(b)$$('#sMode button').forEach(x=>x.classList.toggle('on',x===b))};
 $('#sEye').onclick=()=>{const k=$('#sKey');k.type=k.type==='password'?'text':'password'};
 $('#sReset').onclick=()=>{fillSettings();snack('Cambios descartados')};
 $('#sSave').onclick=async()=>{
   const set={start_mode:($('#sMode .on')||{}).dataset?.v||'',autostart:$('#sAuto').checked,url:$('#sURL').value,api_key:$('#sKey').value,
-    model:$('#sModel').value,system:$('#sSystem').value,gui_port:parseInt($('#sPort').value,10)||0};
+    model:$('#sModel').value,system:$('#sSystem').value,gui_port:parseInt($('#sPort').value,10)||0,agent:$('#sAgent').checked,agent_auto:$('#sAgentAuto').checked};
   try{S.settings=await api('settings',{settings:set});fillSettings();snack('Ajustes guardados');if(AND&&AND.setStartMode)AND.setStartMode(set.start_mode);loadState()}catch(e){fail(e)}
 };
 if(AND&&AND.switchMode){$('#sAndroid').style.display='';$('#toTui').onclick=()=>AND.switchMode('tui')}

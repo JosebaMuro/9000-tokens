@@ -36,6 +36,8 @@ type Core struct {
 	checked    time.Time
 	busy       string // "chat", "imagen"… mientras hay una petición en curso
 	cancel     context.CancelFunc
+	histPath   string    // chat.json del proyecto abierto
+	approval   *approval // permiso que espera respuesta
 }
 
 // storedMsg es un mensaje de la conversación tal como se guarda en disco.
@@ -43,7 +45,11 @@ type storedMsg struct {
 	chatMsg
 	Via   string   `json:"via,omitempty"`
 	Files []string `json:"files,omitempty"` // nombres dentro de filesDir()
-	Kind  string   `json:"kind,omitempty"`  // "", "image", "video", "audio", "error"
+	Kind  string   `json:"kind,omitempty"`  // "", "image", "video", "audio", "error", "tool"
+	// Pasos del agente (Kind "tool"): herramienta, qué hizo y si falló.
+	Tool   string `json:"tool,omitempty"`
+	Title  string `json:"title,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 func NewCore(cfg *Config, apps *AppManager) *Core {
@@ -54,21 +60,23 @@ func NewCore(cfg *Config, apps *AppManager) *Core {
 
 // ---------- Conversación ----------
 
-func historyPath() string { return filepath.Join(configDir(), "chat.json") }
+func (c *Core) historyPath() string { return c.Project().chatPath() }
 
 func (c *Core) loadHistory() {
+	path := c.historyPath()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.history = nil
-	if b, err := os.ReadFile(historyPath()); err == nil {
+	c.histPath = path
+	if b, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(b, &c.history)
 	}
 }
 
 func (c *Core) saveLocked() {
 	b, _ := json.MarshalIndent(c.history, "", " ")
-	_ = os.MkdirAll(configDir(), 0o700)
-	_ = os.WriteFile(historyPath(), b, 0o600)
+	_ = os.MkdirAll(filepath.Dir(c.histPath), 0o700)
+	_ = os.WriteFile(c.histPath, b, 0o600)
 }
 
 func (c *Core) History() []storedMsg {
@@ -141,61 +149,6 @@ func (c *Core) model() string {
 		return "auto"
 	}
 	return c.cfg.ChatModel
-}
-
-// Chat envía el texto y emite la respuesta a trozos. Al terminar la guarda.
-func (c *Core) Chat(text string) (<-chan chatEvent, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil, fmt.Errorf("escribe algo")
-	}
-	ctx, err := c.begin("respuesta")
-	if err != nil {
-		return nil, err
-	}
-	c.append(storedMsg{chatMsg: chatMsg{Role: "user", Content: text}})
-	var msgs []chatMsg
-	c.cfg.mu.RLock()
-	sys := c.cfg.ChatSystem
-	c.cfg.mu.RUnlock()
-	if sys != "" {
-		msgs = append(msgs, chatMsg{Role: "system", Content: sys})
-	}
-	for _, h := range c.History() {
-		if h.Kind == "error" || h.Content == "" {
-			continue
-		}
-		msgs = append(msgs, h.chatMsg)
-	}
-	base, key := c.endpoint()
-	in := chatStream(ctx, base, key, c.model(), msgs)
-	out := make(chan chatEvent, 64)
-	go func() {
-		defer close(out)
-		defer c.end()
-		var sb strings.Builder
-		route := ""
-		for ev := range in {
-			if ev.Route != "" {
-				route = ev.Route
-			}
-			sb.WriteString(ev.Delta)
-			if ev.Err != nil {
-				if ctx.Err() == nil {
-					c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: ev.Err.Error()}, Kind: "error"})
-				}
-			}
-			out <- ev
-		}
-		if sb.Len() > 0 {
-			via := "FreeLLMAPI"
-			if route != "" {
-				via += " · " + route
-			}
-			c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: strings.TrimSpace(sb.String())}, Via: via})
-		}
-	}()
-	return out, nil
 }
 
 // ---------- Multimedia ----------
@@ -561,6 +514,17 @@ func (c *Core) ExportChat() (string, error) {
 	var sb strings.Builder
 	sb.WriteString("# Conversación con Infinito\n\n_" + time.Now().Format("02/01/2006 15:04") + "_\n\n")
 	for _, m := range h {
+		if m.Kind == "tool" {
+			mark := "🔧"
+			if m.Failed {
+				mark = "⚠️"
+			}
+			sb.WriteString("> " + mark + " " + m.Title + "\n\n")
+			continue
+		}
+		if m.Role == "assistant" && m.Content == "" && len(m.Files) == 0 {
+			continue
+		}
 		who := "**Tú**"
 		if m.Role == "assistant" {
 			who = "**IA**"
@@ -626,21 +590,27 @@ func (c *Core) Install() {
 
 // Status es el estado que muestran la GUI y la TUI.
 type Status struct {
-	Installed  bool    `json:"installed"`
-	Running    bool    `json:"running"`
-	OK         bool    `json:"ok"`
-	Models     int     `json:"models"`
-	Error      string  `json:"error,omitempty"`
-	Installing bool    `json:"installing"`
-	Progress   float64 `json:"progress"`
-	InstallErr string  `json:"install_error,omitempty"`
-	HasPack    bool    `json:"has_pack"`
-	Outdated   bool    `json:"outdated"`
-	Busy       string  `json:"busy,omitempty"`
-	Dashboard  string  `json:"dashboard"`
-	Model      string  `json:"model"`
-	FilesDir   string  `json:"files_dir"`
-	Version    string  `json:"version"`
+	Installed  bool       `json:"installed"`
+	Running    bool       `json:"running"`
+	OK         bool       `json:"ok"`
+	Models     int        `json:"models"`
+	Error      string     `json:"error,omitempty"`
+	Installing bool       `json:"installing"`
+	Progress   float64    `json:"progress"`
+	InstallErr string     `json:"install_error,omitempty"`
+	HasPack    bool       `json:"has_pack"`
+	Outdated   bool       `json:"outdated"`
+	Busy       string     `json:"busy,omitempty"`
+	Dashboard  string     `json:"dashboard"`
+	Model      string     `json:"model"`
+	Reasoning  string     `json:"reasoning"`
+	FilesDir   string     `json:"files_dir"`
+	Version    string     `json:"version"`
+	Project    string     `json:"project"`
+	ProjectID  string     `json:"project_id"`
+	Workspace  string     `json:"workspace"`
+	Agent      bool       `json:"agent"`
+	Approval   *ToolEvent `json:"approval,omitempty"`
 }
 
 // Refresh comprueba si FreeLLMAPI responde (como mucho cada 2 s).
@@ -667,13 +637,17 @@ func (c *Core) Refresh() {
 func (c *Core) Status() Status {
 	installed := c.apps.Installed("freellmapi")
 	running := c.apps.Running("freellmapi")
+	proj := c.Project()
+	agent := c.agentOn()
+	appr := c.PendingApproval()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := Status{
 		Installed: installed, Running: running, OK: c.ok, Models: c.nModels,
 		Installing: c.installing, InstallErr: c.installErr, HasPack: hasPack(),
 		Busy: c.busy, Dashboard: c.cfg.FreeLLMAPI.Dashboard, Model: c.cfg.ChatModel,
-		FilesDir: filesDir(), Version: version,
+		Reasoning: c.Reasoning(), FilesDir: filesDir(), Version: version,
+		Project: proj.Name, ProjectID: proj.ID, Workspace: proj.Workspace(), Agent: agent, Approval: appr,
 	}
 	if s.Model == "" {
 		s.Model = "auto"

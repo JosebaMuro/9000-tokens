@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -50,6 +51,7 @@ func (g *GUIServer) Start() (string, error) {
 	})
 	mux.HandleFunc("/app/", g.index)
 	mux.HandleFunc("/app/files/", g.auth(g.serveFile))
+	mux.HandleFunc("/app/ws/", g.auth(g.serveWS))
 	mux.HandleFunc("/app/api/", g.auth(g.api))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
@@ -111,6 +113,39 @@ func (g *GUIServer) serveFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
+// serveWS sirve un archivo de la carpeta del proyecto abierto.
+func (g *GUIServer) serveWS(w http.ResponseWriter, r *http.Request) {
+	rel := strings.TrimPrefix(r.URL.Path, "/app/ws/")
+	p, err := g.core.wsPath(rel)
+	if err != nil || rel == "" {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || st.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Query().Get("dl") == "1" {
+		w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(filepath.Base(p), `"`, "")+`"`)
+	}
+	// Nunca se interpreta como página: podría ser HTML creado por la IA.
+	w.Header().Set("Content-Security-Policy", "sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	if k := fileKind(p); k == "text" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+	// ServeContent y no ServeFile: ServeFile redirige los index.html.
+	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -131,6 +166,8 @@ type settingsJSON struct {
 	Model     string `json:"model"`
 	System    string `json:"system"`
 	GUIPort   int    `json:"gui_port"`
+	Agent     bool   `json:"agent"`
+	AgentAuto bool   `json:"agent_auto"`
 }
 
 func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
@@ -142,15 +179,20 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Idx    *int          `json:"idx"`
 		Name   string        `json:"name"`
 		Model  string        `json:"model"`
+		Level  string        `json:"level"`
 		What   string        `json:"what"`
 		Set    *settingsJSON `json:"settings"`
+		ID     string        `json:"id"`
+		Answer string        `json:"answer"`
+		Files  bool          `json:"files"`
+		Path   string        `json:"path"`
 	}
 	if r.Method == http.MethodPost {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil && !errors.Is(err, context.Canceled) && err.Error() != "EOF" {
 			writeErr(w, err)
 			return
 		}
-	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" {
+	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" {
 		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
 		return
 	}
@@ -170,6 +212,46 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 	case "stop":
 		c.Stop()
 		writeJSON(w, map[string]bool{"ok": true})
+	case "approve":
+		if err := c.Approve(in.ID, in.Answer); err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	case "projects":
+		writeJSON(w, map[string]any{"projects": c.Projects(), "pc": pcDir()})
+	case "project":
+		var err error
+		switch in.What {
+		case "create":
+			_, err = c.CreateProject(in.Name)
+		case "switch":
+			err = c.SwitchProject(in.ID)
+		case "rename":
+			err = c.RenameProject(in.ID, in.Name)
+		case "delete":
+			err = c.DeleteProject(in.ID, in.Files)
+		case "open":
+			err = openURL(c.Workspace())
+		default:
+			err = errors.New("acción desconocida")
+		}
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]any{"projects": c.Projects(), "pc": pcDir()})
+	case "ws":
+		rel := r.URL.Query().Get("path")
+		if r.Method == http.MethodPost {
+			rel = in.Path
+		}
+		l, err := c.WorkspaceList(rel)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]any{"entries": l, "path": rel, "root": c.Workspace(), "project": c.Project().Name})
 	case "new":
 		c.NewChat()
 		writeJSON(w, map[string]bool{"ok": true})
@@ -248,6 +330,12 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		c.SetModel(m)
 		writeJSON(w, map[string]bool{"ok": true})
+	case "reasoning":
+		if err := c.SetReasoning(in.Level); err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	case "settings":
 		if r.Method == http.MethodPost && in.Set != nil {
 			if err := g.saveSettings(*in.Set); err != nil {
@@ -257,7 +345,8 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		g.cfg.mu.RLock()
 		s := settingsJSON{StartMode: g.cfg.StartMode, Autostart: !g.cfg.FreeLLMAPIManual, URL: g.cfg.FreeLLMAPI.URL,
-			APIKey: g.cfg.FreeLLMAPI.APIKey, Model: g.cfg.ChatModel, System: g.cfg.ChatSystem, GUIPort: g.cfg.GUIPort}
+			APIKey: g.cfg.FreeLLMAPI.APIKey, Model: g.cfg.ChatModel, System: g.cfg.ChatSystem, GUIPort: g.cfg.GUIPort,
+			Agent: !g.cfg.AgentOff, AgentAuto: g.cfg.AgentAuto}
 		g.cfg.mu.RUnlock()
 		writeJSON(w, s)
 	case "action":
@@ -323,6 +412,8 @@ func (g *GUIServer) saveSettings(s settingsJSON) error {
 	}
 	c.ChatSystem = s.System
 	c.GUIPort = s.GUIPort
+	c.AgentOff = !s.Agent
+	c.AgentAuto = s.AgentAuto
 	c.mu.Unlock()
 	return c.Save()
 }
@@ -354,6 +445,13 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 					fl.Flush()
 				}
 				return
+			}
+			if ev.Tool != nil {
+				_ = enc.Encode(map[string]any{"tool": ev.Tool})
+				if fl != nil {
+					fl.Flush()
+				}
+				continue
 			}
 			o := map[string]string{}
 			if ev.Delta != "" {

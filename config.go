@@ -20,15 +20,24 @@ type Backend struct {
 
 type Config struct {
 	// GUIPort: puerto local donde se sirve la interfaz gráfica.
-	GUIPort          int     `json:"gui_port"`
-	FreeLLMAPI       Backend `json:"freellmapi"`
-	ChatModel        string  `json:"chat_model"`
-	ChatSystem       string  `json:"chat_system"`
-	FreeLLMAPIEncKey string  `json:"freellmapi_encryption_key"`
+	GUIPort    int     `json:"gui_port"`
+	FreeLLMAPI Backend `json:"freellmapi"`
+	ChatModel  string  `json:"chat_model"`
+	ChatSystem string  `json:"chat_system"`
+	// Reasoning: nivel de razonamiento "bajo", "medio" o "alto". Con el modelo
+	// «auto» elige la estrategia de FreeLLMAPI (auto:fast/balanced/smart).
+	Reasoning        string `json:"reasoning"`
+	FreeLLMAPIEncKey string `json:"freellmapi_encryption_key"`
 	// FreeLLMAPIManual: no arrancar FreeLLMAPI solo al abrir Infinito.
 	FreeLLMAPIManual bool `json:"freellmapi_manual,omitempty"`
 	// StartMode: "gui", "tui" o "" (preguntar al abrir).
 	StartMode string `json:"start_mode,omitempty"`
+	// Project: proyecto abierto ("" = general).
+	Project string `json:"project,omitempty"`
+	// AgentOff: el chat no usa herramientas (ordenador propio, internet).
+	AgentOff bool `json:"agent_off,omitempty"`
+	// AgentAuto: no pedir permiso antes de ejecutar comandos o borrar.
+	AgentAuto bool `json:"agent_auto,omitempty"`
 
 	mu   sync.RWMutex
 	path string
@@ -39,6 +48,7 @@ func defaultConfig() *Config {
 		GUIPort:    8686,
 		FreeLLMAPI: Backend{ID: "freellmapi", Name: "FreeLLMAPI", URL: "http://localhost:3001", Dashboard: "http://localhost:3001"},
 		ChatModel:  "auto",
+		Reasoning:  "medio",
 		ChatSystem: "Eres un asistente útil. Responde en español.",
 	}
 }
@@ -78,6 +88,9 @@ func loadConfig() (*Config, error) {
 	}
 	if c.GUIPort == 0 {
 		c.GUIPort = 8686
+	}
+	if c.Reasoning = normLevel(c.Reasoning); c.Reasoning == "" {
+		c.Reasoning = "medio"
 	}
 	if c.FreeLLMAPI.URL == "" {
 		c.FreeLLMAPI = defaultConfig().FreeLLMAPI

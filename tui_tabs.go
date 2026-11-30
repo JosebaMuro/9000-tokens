@@ -129,7 +129,7 @@ func (m *model) viewHome() string {
 	}
 	sb.WriteString(cs.Width(cw-2).Render(content) + "\n")
 
-	chat := sBold.Render("Chat") + "  " + sDim.Render("modelo "+st.Model) + "\n" +
+	chat := sBold.Render("Chat") + "  " + sDim.Render("modelo "+m.core.modelLabel()) + "\n" +
 		sDim.Render(lipgloss.NewStyle().Width(inner).Render("Responde con FreeLLMAPI. Desde el chat puedes generar imágenes, vídeo y voz, y guardar respuestas, código o la conversación entera.")) + "\n" +
 		row(inner, m.btn("home:chat", "Abrir el chat", sBtnPri), m.btn("tab:3", "Elegir modelo", sBtn))
 	sb.WriteString(sCard.Width(cw-2).Render(chat) + "\n")
@@ -145,7 +145,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /sistema TEXTO · /nuevo"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -157,6 +157,8 @@ func (m *model) chatAction(what, arg string) tea.Cmd {
 		return m.newChat()
 	case "model":
 		return m.switchTab(tabModels)
+	case "level":
+		m.cycleLevel()
 	case "focus":
 		return m.ta.Focus()
 	case "image", "video", "audio":
@@ -180,6 +182,10 @@ func (m *model) chatAction(what, arg string) tea.Cmd {
 		} else {
 			m.setFlash(fmt.Sprintf("Código guardado: %s (en %s)", strings.Join(names, ", "), filesDir()))
 		}
+	case "approve":
+		return m.approve(arg)
+	case "project":
+		return m.switchTab(tabProjects)
 	case "export":
 		n, err := m.core.ExportChat()
 		if err != nil {
@@ -224,6 +230,16 @@ func (m *model) media(kind, prompt string) tea.Cmd {
 }
 
 func (m *model) keyChat(k tea.KeyMsg) tea.Cmd {
+	if a := m.core.PendingApproval(); a != nil && strings.TrimSpace(m.ta.Value()) == "" {
+		switch k.String() {
+		case "s", "y", "S", "Y":
+			return m.approve("yes")
+		case "a", "A":
+			return m.approve("always")
+		case "n", "N":
+			return m.approve("no")
+		}
+	}
 	switch k.String() {
 	case "enter":
 		text := strings.TrimSpace(m.ta.Value())
@@ -300,6 +316,16 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		m.core.SetModel(rest)
 		m.setFlash("Modelo: " + rest)
 		m.mlist = nil
+	case "/razonamiento", "/nivel", "/reasoning", "/pensar":
+		if rest == "" {
+			m.cycleLevel()
+			return nil
+		}
+		if err := m.core.SetReasoning(rest); err != nil {
+			m.setFlash(err.Error())
+			return nil
+		}
+		m.setFlash("Razonamiento " + m.core.Reasoning() + ": " + levelDesc(m.core.Reasoning()))
 	case "/sistema", "/system":
 		m.cfg.mu.Lock()
 		m.cfg.ChatSystem = rest
@@ -310,6 +336,22 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		return m.newChat()
 	case "/archivos", "/files":
 		return m.switchTab(tabFiles)
+	case "/proyecto", "/project", "/proyectos", "/projects":
+		if rest == "" {
+			return m.switchTab(tabProjects)
+		}
+		return m.openOrCreateProject(rest)
+	case "/agente", "/agent", "/pc":
+		on := !strings.HasPrefix(strings.ToLower(rest), "n") && !strings.HasPrefix(strings.ToLower(rest), "off")
+		m.cfg.mu.Lock()
+		m.cfg.AgentOff = !on
+		m.cfg.mu.Unlock()
+		_ = m.cfg.Save()
+		if on {
+			m.setFlash("La IA puede usar su ordenador e internet")
+		} else {
+			m.setFlash("Solo chat: la IA no usará herramientas")
+		}
 	default:
 		m.setFlash(chatHelp)
 	}
@@ -340,7 +382,17 @@ func (m *model) onChatEvent(msg chatEvMsg) tea.Cmd {
 		m.chatRoute = ev.Route
 	}
 	m.partial += ev.Delta
+	if ev.Tool != nil {
+		// El texto de este paso ya está guardado en la conversación.
+		m.partial = ""
+		t := *ev.Tool
+		m.liveTool = &t
+		if t.Phase == "ask" {
+			m.setFlash("La IA pide permiso: s = sí · a = siempre · n = no")
+		}
+	}
 	if msg.ch == nil {
+		m.liveTool = nil
 		// El canal se cerró: Core ya guardó la respuesta.
 		m.streaming = false
 		m.partial = ""
@@ -366,6 +418,20 @@ func (m *model) renderChat() {
 		switch {
 		case h.Role == "user":
 			sb.WriteString(sUser.Render("Tú") + "\n" + wrap.Render(h.Content) + "\n\n")
+		case h.Kind == "tool":
+			mark := sOK.Render("✓")
+			if h.Failed {
+				mark = sBad.Render("✗")
+			}
+			sb.WriteString("  " + mark + " " + sDim.Render(truncate(h.Title, w-4)) + "\n")
+			if prev := toolPreview(h.Content, 3, w-6); prev != "" {
+				sb.WriteString(sDim.Render(prev) + "\n")
+			}
+			if i+1 >= len(hist) || hist[i+1].Kind != "tool" {
+				sb.WriteString("\n")
+			}
+		case h.Role == "assistant" && h.Content == "" && len(h.Files) == 0:
+			// Solo llamó a herramientas.
 		case h.Kind == "error":
 			sb.WriteString(sBad.Render("Error") + "\n" + sBad.Render(wrap.Render(h.Content)) + "\n" +
 				sDim.Render(wrap.Render(errHint(h.Content))) + "\n\n")
@@ -381,7 +447,11 @@ func (m *model) renderChat() {
 			sb.WriteString("\n")
 		default:
 			save := m.btn(fmt.Sprintf("chat:saveidx:%d", i), "💾", sBtn)
-			sb.WriteString(sBot.Render("IA") + sDim.Render(" · "+h.Via) + " " + save + "\n" + wrap.Render(h.Content) + "\n\n")
+			gap := "\n\n"
+			if len(h.ToolCalls) > 0 {
+				gap = "\n"
+			}
+			sb.WriteString(sBot.Render("IA") + sDim.Render(" · "+h.Via) + " " + save + "\n" + wrap.Render(h.Content) + gap)
 		}
 	}
 	if m.streaming {
@@ -389,7 +459,19 @@ func (m *model) renderChat() {
 		if m.chatRoute != "" {
 			via += " · " + m.chatRoute
 		}
-		sb.WriteString(sBot.Render("IA") + sDim.Render(" · "+via+" · escribiendo…") + "\n" + wrap.Render(m.partial+"▌") + "\n")
+		if a := m.core.PendingApproval(); a != nil {
+			what := "ejecutar"
+			if a.Name == "delete_path" {
+				what = "borrar"
+			}
+			box := sWarn.Render("La IA quiere "+what+":") + "\n" + wrap.Render(sBold.Render(strings.TrimPrefix(strings.TrimPrefix(a.Title, "Ejecutar: "), "Borrar: "))) + "\n" +
+				row(w, m.btn("chat:approve:yes", "Permitir (s)", sBtnPri), m.btn("chat:approve:always", "Siempre (a)", sBtn), m.btn("chat:approve:no", "No (n)", sBtnBad))
+			sb.WriteString(sCardOn.Width(min(w, 100)-2).Render(box) + "\n")
+		} else if t := m.liveTool; t != nil && t.Phase == "start" {
+			sb.WriteString("  " + sWarn.Render("⏳") + " " + truncate(t.Title, w-4) + "\n")
+		} else {
+			sb.WriteString(sBot.Render("IA") + sDim.Render(" · "+via+" · escribiendo…") + "\n" + wrap.Render(m.partial+"▌") + "\n")
+		}
 	} else if b := m.core.Busy(); b != "" {
 		sb.WriteString(sWarn.Render("⏳ Generando "+b+"…") + "\n")
 	}
@@ -398,12 +480,17 @@ func (m *model) renderChat() {
 }
 
 func (m *model) viewChat(height int) string {
-	model := m.core.model()
+	model := m.core.modelLabel()
 	state := sOK.Render("●")
 	if !m.st.OK {
 		state = sBad.Render("●")
 	}
-	top := row(m.w, state+" "+sDim.Render("FreeLLMAPI"), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn))
+	proj := m.btn("chat:project:", "📁 "+truncate(m.core.Project().Name, 20)+" ▾", sBtn)
+	pc := sDim.Render("solo chat")
+	if m.core.agentOn() {
+		pc = sDim.Render("💻 ordenador + 🌐")
+	}
+	top := row(m.w, state+" "+sDim.Render("FreeLLMAPI"), proj, m.btn("chat:level:", "🧠 "+m.core.Reasoning(), sBtn), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn), pc)
 	var actions []string
 	if m.streaming || m.core.Busy() != "" {
 		actions = append(actions, m.btn("chat:stop:", "■ Parar", sBtnBad))
@@ -572,9 +659,18 @@ func (m *model) keyModels(k tea.KeyMsg) tea.Cmd {
 
 func (m *model) viewModels(height int) string {
 	acts := row(m.w, m.btn("mact:filter", "Buscar", sBtn), m.btn("mact:reload", "Recargar", sBtn), m.btn("mact:copy", "Copiar nombre", sBtn))
-	intro := sDim.Render(lipgloss.NewStyle().Width(m.w).Render("En uso: " + m.core.model() + ". «auto» deja que FreeLLMAPI elija el mejor proveedor libre."))
-	out := intro + "\n" + acts + "\n"
-	listH := height - lipgloss.Height(intro) - lipgloss.Height(acts) - 2
+	intro := sDim.Render(lipgloss.NewStyle().Width(m.w).Render("En uso: " + m.core.model() + ". «auto» (predeterminado) elige el modelo según el nivel de razonamiento."))
+	lv := []string{sBold.Render("Razonamiento:")}
+	for _, l := range reasoningLevels {
+		st := sBtn
+		if l == m.core.Reasoning() {
+			st = sBtnPri
+		}
+		lv = append(lv, m.btn("mact:level:"+l, l, st))
+	}
+	levels := row(m.w, lv...) + "\n" + sDim.Render(lipgloss.NewStyle().Width(m.w).Render(levelDesc(m.core.Reasoning())))
+	out := intro + "\n" + levels + "\n" + acts + "\n"
+	listH := height - lipgloss.Height(intro) - lipgloss.Height(levels) - lipgloss.Height(acts) - 3
 	switch {
 	case m.modelsLoading && m.mlist == nil:
 		out += sDim.Render("Cargando modelos de FreeLLMAPI…")
@@ -656,6 +752,8 @@ var settingsLabels = []string{
 	"Modelo del chat (auto = el mejor libre)",
 	"Instrucciones para el chat (prompt de sistema)",
 	"Puerto de la interfaz gráfica",
+	"La IA usa su ordenador e internet (s/n)",
+	"Pedir permiso antes de comandos y borrados (s/n)",
 }
 
 func (m *model) openSettings() {
@@ -670,8 +768,15 @@ func (m *model) openSettings() {
 	if c.FreeLLMAPIManual {
 		fauto = "n"
 	}
-	vals := []string{mode, fauto, c.FreeLLMAPI.URL, c.FreeLLMAPI.APIKey, c.ChatModel, c.ChatSystem, itoa(c.GUIPort)}
-	secret := []bool{false, false, false, true, false, false, false}
+	agent, ask := "s", "s"
+	if c.AgentOff {
+		agent = "n"
+	}
+	if c.AgentAuto {
+		ask = "n"
+	}
+	vals := []string{mode, fauto, c.FreeLLMAPI.URL, c.FreeLLMAPI.APIKey, c.ChatModel, c.ChatSystem, itoa(c.GUIPort), agent, ask}
+	secret := []bool{false, false, false, true, false, false, false, false, false}
 	m.sform = newForm("sform", "Ajustes", settingsLabels, vals, secret, m.w)
 }
 
@@ -722,6 +827,8 @@ func (m *model) keySettings(k tea.KeyMsg) tea.Cmd {
 		}
 		c.ChatSystem = v[5]
 		c.GUIPort = port
+		c.AgentOff = strings.HasPrefix(strings.ToLower(v[7]), "n")
+		c.AgentAuto = strings.HasPrefix(strings.ToLower(v[8]), "n")
 		c.mu.Unlock()
 		if err := c.Save(); err != nil {
 			m.setFlash("No pude guardar: " + err.Error())
@@ -732,4 +839,17 @@ func (m *model) keySettings(k tea.KeyMsg) tea.Cmd {
 		return m.refresh()
 	}
 	return m.sform.update(k)
+}
+
+// cycleLevel pasa al siguiente nivel de razonamiento (bajo → medio → alto).
+func (m *model) cycleLevel() {
+	cur := m.core.Reasoning()
+	next := reasoningLevels[0]
+	for i, l := range reasoningLevels {
+		if l == cur {
+			next = reasoningLevels[(i+1)%len(reasoningLevels)]
+		}
+	}
+	_ = m.core.SetReasoning(next)
+	m.setFlash("Razonamiento " + next + ": " + levelDesc(next))
 }
