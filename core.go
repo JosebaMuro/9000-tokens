@@ -603,6 +603,7 @@ type Status struct {
 	Busy       string     `json:"busy,omitempty"`
 	Dashboard  string     `json:"dashboard"`
 	Model      string     `json:"model"`
+	Reasoning  string     `json:"reasoning"`
 	FilesDir   string     `json:"files_dir"`
 	Version    string     `json:"version"`
 	Project    string     `json:"project"`
@@ -645,7 +646,7 @@ func (c *Core) Status() Status {
 		Installed: installed, Running: running, OK: c.ok, Models: c.nModels,
 		Installing: c.installing, InstallErr: c.installErr, HasPack: hasPack(),
 		Busy: c.busy, Dashboard: c.cfg.FreeLLMAPI.Dashboard, Model: c.cfg.ChatModel,
-		FilesDir: filesDir(), Version: version,
+		Reasoning: c.Reasoning(), FilesDir: filesDir(), Version: version,
 		Project: proj.Name, ProjectID: proj.ID, Workspace: proj.Workspace(), Agent: agent, Approval: appr,
 	}
 	if s.Model == "" {

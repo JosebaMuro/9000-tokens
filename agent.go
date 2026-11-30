@@ -997,7 +997,8 @@ func toolsUnsupported(err error) bool {
 
 // oneTurn pide una respuesta al modelo y reenvía el texto según llega.
 func (c *Core) oneTurn(ctx context.Context, base, key string, msgs []chatMsg, tools []any, emit func(chatEvent)) (string, string, []toolCall, error) {
-	in := chatStream(ctx, base, key, c.model(), msgs, tools...)
+	mdl, effort := c.requestModel()
+	in := chatStream(ctx, base, key, mdl, effort, msgs, tools...)
 	var sb strings.Builder
 	var calls []toolCall
 	route := ""
