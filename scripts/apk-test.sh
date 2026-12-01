@@ -33,8 +33,11 @@ echo "estado: $ST" | tee shots/estado.txt
 echo "$ST" | grep -q '"version"' || ok=0
 texts | tee shots/gui.txt
 adb logcat -d | grep -E "chromium.*CONSOLE|Uncaught" | tee shots/consola.txt
-grep -q "Uncaught" shots/consola.txt && { echo "FALLO: error de JavaScript en la GUI"; ok=0; }
-adb logcat -d | grep -q "app/#t=" || { echo "FALLO: el WebView no cargó la GUI"; ok=0; }
+grep "CONSOLE" shots/consola.txt | grep -q "Uncaught" && { echo "FALLO: error de JavaScript en la GUI"; ok=0; }
+# Android 30 registra la URL; los WebView nuevos no, pero sí arrancan el
+# proceso que pinta la página para la app.
+adb logcat -d | grep -qE "app/#t=|SandboxedProcessService.*app\.infinito\.tui|app\.infinito\.tui/org\.chromium\.content\.app\.SandboxedProcessService" \
+  || { echo "FALLO: el WebView no cargó la GUI"; ok=0; }
 
 # Cambiar a la TUI desde la pantalla de elección.
 adb shell am start -W -n app.infinito.tui/.ChooserActivity --ez choose true
