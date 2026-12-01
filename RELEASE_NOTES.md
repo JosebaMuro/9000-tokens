@@ -1,5 +1,13 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.3.0.a:
+
+- **El APK ya funciona en móviles nuevos** (por ejemplo con Snapdragon 7 Gen y
+  Android 15 o posterior) que usan páginas de memoria de 16 KB. La librería de
+  la terminal que lleva el APK estaba preparada solo para páginas de 4 KB y la
+  app no podía arrancar. Ahora se compila alineada a 16 KB y cada versión se
+  prueba también en un emulador con páginas de 16 KB.
+
 Novedades de la 1.3.0:
 
 - El chat elige el modelo por **nivel de razonamiento** de forma predeterminada:

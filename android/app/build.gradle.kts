@@ -9,6 +9,8 @@ val appCode = (project.findProperty("appCode") as String?)?.toInt() ?: 1
 android {
     namespace = "app.infinito.tui"
     compileSdk = 34
+    // NDK para libtermux.so: en CI se pasa el que ya trae el runner.
+    (project.findProperty("ndkVersion") as String?)?.let { ndkVersion = it }
 
     defaultConfig {
         applicationId = "app.infinito.tui"
@@ -43,10 +45,17 @@ android {
         }
     }
 
+    // libtermux.so propia, alineada a 16 KB (ver src/main/cpp/CMakeLists.txt).
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+
     packaging {
         // El binario va como "librería" para poder ejecutarlo; tiene que
         // descomprimirse al instalar.
         jniLibs.useLegacyPackaging = true
+        // La libtermux.so del proyecto gana a la de la dependencia (4 KB).
+        jniLibs.pickFirsts += "**/libtermux.so"
     }
 
     compileOptions {
