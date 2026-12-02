@@ -49,6 +49,8 @@ type toolSpec struct {
 	Params map[string]any
 	Req    []string
 	Risky  bool // pide permiso si el usuario no ha elegido «sin preguntar»
+	// RiskyFn: pide permiso según los argumentos (por ejemplo, POST sí y GET no).
+	RiskyFn func(a map[string]any) bool
 }
 
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
@@ -122,6 +124,10 @@ func toolSpecByName(n string) *toolSpec {
 			return &agentTools[i]
 		}
 	}
+	// Herramientas propias: ejecutan código, así que piden permiso.
+	if t := findCustomTool(n); t != nil {
+		return &toolSpec{Name: t.Name, Desc: t.Description, Params: t.Parameters, Req: t.Required, Risky: true}
+	}
 	return nil
 }
 
@@ -140,6 +146,9 @@ func toolDefs() []any {
 				"parameters":  map[string]any{"type": "object", "properties": t.Params, "required": req},
 			},
 		})
+	}
+	for _, t := range loadCustomTools() {
+		out = append(out, t.def())
 	}
 	return out
 }
@@ -650,7 +659,52 @@ func toolTitle(name string, a map[string]any) string {
 	case "download_file":
 		return "Descargar " + argStr(a, "url") + " → " + argStr(a, "path")
 	}
-	return name
+	return extraTitle(name, a)
+}
+
+// askDetail es lo que se enseña al pedir permiso además del título: el código
+// de una herramienta nueva o los argumentos de una herramienta propia.
+func askDetail(name string, a map[string]any) string {
+	switch name {
+	case "run_command", "delete_path", "start_process":
+		return ""
+	case "create_tool":
+		return short(argStr(a, "description"), 300) + "\n\n" + short(argStr(a, "code"), 2500)
+	case "http_request":
+		d := argStr(a, "body")
+		if j, ok := a["json"]; ok && j != nil {
+			b, _ := json.Marshal(j)
+			d = string(b)
+		}
+		return short(d, 1500)
+	}
+	if len(a) == 0 {
+		return ""
+	}
+	b, _ := json.MarshalIndent(a, "", "  ")
+	return short(string(b), 1500)
+}
+
+// AskWhat describe en pocas palabras lo que la IA pide hacer.
+func AskWhat(name string) string {
+	switch name {
+	case "run_command":
+		return "quiere ejecutar este comando"
+	case "delete_path":
+		return "quiere borrar"
+	case "start_process":
+		return "quiere dejar en marcha este programa"
+	case "create_tool":
+		return "quiere crear una herramienta nueva"
+	case "http_request":
+		return "quiere enviar esta petición"
+	case "manage_tools":
+		return "quiere usar sus herramientas"
+	}
+	if findCustomTool(name) != nil {
+		return "quiere usar su herramienta " + name
+	}
+	return "quiere hacer esto"
 }
 
 func parseArgs(s string) (map[string]any, error) {
@@ -691,8 +745,10 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 	}
 	ws := c.Workspace()
 	path := func(k string) (string, error) { return insideDir(ws, argStr(a, k)) }
-	if spec.Risky {
-		if !c.askPermission(ctx, ev, emit) {
+	if spec.Risky || (spec.RiskyFn != nil && spec.RiskyFn(a)) {
+		ask := ev
+		ask.Result = askDetail(name, a)
+		if !c.askPermission(ctx, ask, emit) {
 			ev.Phase, ev.Failed = "end", true
 			if ctx.Err() != nil {
 				return ev, "Cancelado."
@@ -700,7 +756,8 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 			return ev, "El usuario no ha dado permiso para esto. No lo intentes de otra forma: pregúntale qué prefiere."
 		}
 	}
-	emit(chatEvent{Tool: &ev})
+	started := ev
+	emit(chatEvent{Tool: &started})
 	var out string
 	ok := true
 	switch name {
@@ -794,6 +851,8 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 		} else {
 			out, ok = c.downloadTool(ctx, strings.TrimSpace(argStr(a, "url")), p)
 		}
+	default:
+		out, ok = c.runExtraTool(ctx, name, a, ws)
 	}
 	if r := []rune(out); len(r) > toolOutMax+2000 {
 		out = string(r[:toolOutMax]) + "\n… (salida recortada)"
@@ -831,7 +890,31 @@ func (c *Core) agentPrompt() string {
 ## Tu ordenador
 Tienes un ordenador propio para trabajar: %s %s, shell %s. Estás en el proyecto «%s» y tu carpeta de trabajo es %s (las rutas relativas parten de ahí; los archivos que crees se quedan en ella).%s
 Con tus herramientas puedes ejecutar comandos, crear, leer y editar archivos, buscar en internet y leer páginas web. Úsalas cuando ayuden a cumplir lo que te piden (no para charlar); trabaja paso a paso, comprueba lo que haces (ejecuta lo que escribas) y corrige los errores. Para datos actuales, busca en internet y cita las fuentes. Al terminar, explica brevemente qué has hecho y qué archivos has creado. Hoy es %s.`,
-		osName, runtime.GOARCH, sh, p.Name, ws, extra, time.Now().Format("02/01/2006"))
+		osName, runtime.GOARCH, sh, p.Name, ws, extra, time.Now().Format("02/01/2006")) + c.agentPromptMore()
+}
+
+// agentPromptMore explica la base de conocimiento, las herramientas propias y
+// la memoria del proyecto.
+func (c *Core) agentPromptMore() string {
+	var sb strings.Builder
+	sb.WriteString(`
+
+## Conocimiento y herramientas nuevas
+Tienes una base de conocimiento local (knowledge_search) con guías para crear herramientas nuevas, notas de cada sistema y los documentos del usuario. Si te falta una capacidad que vas a necesitar más de una vez (convertir formatos, consultar una API concreta, procesar ciertos archivos…), consulta knowledge_search("crear herramienta"), comprueba con system_info qué lenguajes hay y créala con create_tool probándola con test_args. Para algo de una sola vez basta con run_command. Guarda con knowledge_add lo que aprendas que sirva más adelante y con remember lo importante de este proyecto.`)
+	if ts := loadCustomTools(); len(ts) > 0 {
+		sb.WriteString("\nTus herramientas propias: ")
+		for i, t := range ts {
+			if i > 0 {
+				sb.WriteString(", ")
+			}
+			sb.WriteString(t.Name)
+		}
+		sb.WriteString(".")
+	}
+	if m := c.projectMemory(); m != "" {
+		sb.WriteString("\n\n## Memoria de este proyecto (notas guardadas con remember)\n" + m)
+	}
+	return sb.String()
 }
 
 func (c *Core) agentOn() bool {
@@ -934,10 +1017,11 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 		}
 		base, key := c.endpoint()
 		var tools []any
-		if agent {
-			tools = toolDefs()
-		}
 		for step := 0; step < agentMaxSteps; step++ {
+			if agent {
+				// Se recalculan en cada paso: create_tool añade herramientas al momento.
+				tools = toolDefs()
+			}
 			msgs := buildMessages(sys, c.History(), agent)
 			text, route, calls, err := c.oneTurn(ctx, base, key, msgs, tools, emit)
 			if err != nil && len(tools) > 0 && step == 0 && text == "" && ctx.Err() == nil && toolsUnsupported(err) {

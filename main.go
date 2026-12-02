@@ -14,7 +14,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.3.0.a"
+var version = "1.4.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -100,6 +100,7 @@ func onExit(apps *AppManager, then func()) {
 	signal.Notify(sig, os.Interrupt, syscall.SIGHUP, syscall.SIGTERM)
 	go func() {
 		<-sig
+		StopProcesses()
 		apps.StopAll()
 		then()
 	}()
@@ -127,6 +128,7 @@ func runTUI(cfg *Config) {
 	p := tea.NewProgram(newModel(cfg, core), tea.WithAltScreen(), tea.WithMouseCellMotion())
 	onExit(apps, func() { p.Kill() })
 	_, err := p.Run()
+	StopProcesses()
 	apps.StopAll()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)

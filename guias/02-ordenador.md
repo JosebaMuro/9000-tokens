@@ -13,6 +13,9 @@ corrige.
 - Buscar en internet. Usa los buscadores que tengas en FreeLLMAPI y, si
   no hay ninguno, DuckDuckGo (sin clave).
 - Leer páginas web y descargar archivos a la carpeta del proyecto.
+- Desde la 1.4.0, mucho más: buscar en los archivos, llamar a APIs,
+  servidores en marcha, memoria del proyecto y herramientas que crea ella
+  misma. Mira la guía «Herramientas de la IA y base de conocimiento».
 
 Pídeselo con normalidad: "crea una web con un contador y pruébala", "busca
 el tiempo de mañana en Bilbao", "haz un script en Python que ordene mis

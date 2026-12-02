@@ -145,7 +145,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -352,10 +352,38 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		} else {
 			m.setFlash("Solo chat: la IA no usará herramientas")
 		}
+	case "/herramientas", "/tools":
+		f := strings.Fields(rest)
+		if len(f) == 2 && (f[0] == "borrar" || f[0] == "delete") {
+			if err := DeleteCustomTool(f[1]); err != nil {
+				m.setFlash(err.Error())
+			} else {
+				m.setFlash("Herramienta " + f[1] + " borrada")
+			}
+			return nil
+		}
+		var names []string
+		for _, t := range CustomTools() {
+			names = append(names, t.Name+" ("+t.Runtime+")")
+		}
+		if len(names) == 0 {
+			m.setFlash("La IA aún no ha creado herramientas propias. Están en " + toolsDir())
+		} else {
+			m.setFlash("Herramientas propias: " + strings.Join(names, ", ") + " · /herramientas borrar NOMBRE")
+		}
 	default:
 		m.setFlash(chatHelp)
 	}
 	return nil
+}
+
+// truncLines deja como mucho n líneas de un texto.
+func truncLines(s string, n int) string {
+	l := strings.Split(s, "\n")
+	if len(l) <= n {
+		return s
+	}
+	return strings.Join(l[:n], "\n") + "\n…"
 }
 
 func (m *model) mediaCmd(kind, prompt string) tea.Cmd {
@@ -460,11 +488,15 @@ func (m *model) renderChat() {
 			via += " · " + m.chatRoute
 		}
 		if a := m.core.PendingApproval(); a != nil {
-			what := "ejecutar"
-			if a.Name == "delete_path" {
-				what = "borrar"
+			title := a.Title
+			for _, p := range []string{"Ejecutar: ", "Borrar: ", "Arrancar en segundo plano: "} {
+				title = strings.TrimPrefix(title, p)
 			}
-			box := sWarn.Render("La IA quiere "+what+":") + "\n" + wrap.Render(sBold.Render(strings.TrimPrefix(strings.TrimPrefix(a.Title, "Ejecutar: "), "Borrar: "))) + "\n" +
+			box := sWarn.Render("La IA "+AskWhat(a.Name)+":") + "\n" + wrap.Render(sBold.Render(title)) + "\n"
+			if a.Result != "" {
+				box += sDim.Render(wrap.Render(truncLines(a.Result, 14))) + "\n"
+			}
+			box +=
 				row(w, m.btn("chat:approve:yes", "Permitir (s)", sBtnPri), m.btn("chat:approve:always", "Siempre (a)", sBtn), m.btn("chat:approve:no", "No (n)", sBtnBad))
 			sb.WriteString(sCardOn.Width(min(w, 100)-2).Render(box) + "\n")
 		} else if t := m.liveTool; t != nil && t.Phase == "start" {

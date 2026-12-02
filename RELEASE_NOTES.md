@@ -1,5 +1,28 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.4.0:
+
+- **Más herramientas para la IA**: buscar texto dentro de los archivos
+  (`search_files`) y archivos por nombre (`find_files`), copiar y mover,
+  llamar a APIs con cualquier método, cabeceras y JSON (`http_request`),
+  ver el sistema y los programas instalados (`system_info`), dejar
+  programas en marcha como un servidor web (`start_process`,
+  `process_output`, `stop_process`), crear imágenes y voz dentro del
+  proyecto y una **memoria por proyecto** (`remember`) que la IA lee al
+  empezar cada conversación.
+- **Base de conocimiento (RAG) local**: la IA consulta guías incluidas sobre
+  cómo crear herramientas nuevas (formato, plantillas en Python, Node.js,
+  shell y PowerShell, ejemplos completos, errores típicos y notas de cada
+  sistema), además de lo que tú o ella guardéis. Funciona sin internet.
+- **La IA crea sus propias herramientas**: cuando le falta algo que va a
+  necesitar más veces, consulta la base de conocimiento, escribe la
+  herramienta, la prueba y desde ese momento la tiene en todas las
+  conversaciones. Crear y usar una herramienta propia pide permiso (la
+  tarjeta enseña el código). Las ves y borras en Ajustes (GUI) o con
+  `/herramientas` (TUI).
+- Las tarjetas de permiso enseñan más detalle (el código o los argumentos).
+- Nueva guía «Herramientas de la IA y base de conocimiento».
+
 Arreglos de la 1.3.0.a:
 
 - **El APK ya funciona en móviles nuevos** (por ejemplo con Snapdragon 7 Gen y
