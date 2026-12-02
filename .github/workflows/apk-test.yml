@@ -6,6 +6,15 @@ on:
 jobs:
   emulador:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            target: google_apis
+          # Páginas de memoria de 16 KB, como los móviles nuevos con Android 15+.
+          - api: 35
+            target: google_apis_ps16k
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -21,22 +30,26 @@ jobs:
       - name: Compilar APK de prueba (x86_64, binario ligero)
         run: |
           mkdir -p android/app/src/main/jniLibs/x86_64
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o android/app/src/main/jniLibs/x86_64/libinfinito.so .
-          gradle -p android assembleDebug -Pabis=x86_64 --no-daemon
+          # -R 16384: en x86_64 Go alinea a 4 KB; en arm64 ya usa 64 KB.
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -R 16384" -o android/app/src/main/jniLibs/x86_64/libinfinito.so .
+          gradle -p android assembleDebug -Pabis=x86_64 -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
+          python3 scripts/check-16k.py android/app/build/outputs/apk/debug/app-debug.apk
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.target }}
           disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
           script: bash scripts/apk-test.sh android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pruebas-apk
+          name: pruebas-apk-${{ matrix.api }}-${{ matrix.target }}
           path: shots/*
           retention-days: 7
