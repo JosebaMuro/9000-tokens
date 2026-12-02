@@ -218,6 +218,10 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 @keyframes spin{to{transform:rotate(360deg)}}
 .ask{border:2px solid var(--primary);background:var(--primary-c);color:var(--on-primary-c);border-radius:16px;padding:12px 16px;margin:6px 0;max-width:min(100%,760px)}
 .ask b{display:block;margin-bottom:4px}
+.ask pre{margin:0 0 10px;padding:8px 10px;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--surface);color:var(--on-surface);border-radius:8px}
+.trow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--outline-v)}
+.trow:first-of-type{border-top:0}
+.trow div{flex:1;min-width:0}.trow small{display:block;opacity:.75;word-break:break-word}
 .ask code{display:block;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--surface);color:var(--on-surface);border-radius:8px;padding:8px 10px;margin:6px 0 10px}
 .titlebtn{border:0;background:transparent;display:flex;align-items:center;gap:6px;min-width:0;flex:1;cursor:pointer;padding:0;text-align:left}
 .titlebtn h1{flex:none;max-width:100%}
@@ -385,6 +389,12 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
      <div class="switchrow"><div>No pedir permiso<small>Si lo activas, ejecuta comandos y borra archivos sin preguntarte. Hazlo solo si te fías.</small></div><label class="sw"><input type="checkbox" id="sAgentAuto"><span></span></label></div>
     </div>
     <div class="card">
+     <h3>Herramientas propias de la IA</h3>
+     <p>Las crea la IA cuando le falta algo (consulta su base de conocimiento para saber cómo). Sirven en todos los proyectos. Usarlas pide permiso.</p>
+     <div id="sTools"></div>
+     <small id="sToolsDir"></small>
+    </div>
+    <div class="card">
      <h3>Conexión</h3>
      <div class="field"><label for="sURL">URL de FreeLLMAPI</label><input class="input" id="sURL" inputmode="url" autocomplete="off"></div>
      <div class="field"><label for="sKey">Clave única de FreeLLMAPI</label><div class="pw"><input class="input" id="sKey" type="password" autocomplete="off"><button class="ib" id="sEye" type="button"><svg class="i"><use href="#i-eye"/></svg></button></div><small>Se rellena sola al arrancar FreeLLMAPI.</small></div>
@@ -526,15 +536,18 @@ function fileActs(f){
     (AND&&AND.saveFile?`<button class="ib" title="Guardar en Descargas" data-savef="${esc(f)}">${icon('i-download')}</button>`
          :`<a class="ib" title="Descargar" href="${fileURL(f,1)}" download="${esc(f)}">${icon('i-download')}</a>`);
 }
-const TOOLICON={run_command:'i-term',web_search:'i-search',fetch_url:'i-web',download_file:'i-download',delete_path:'i-delete',list_files:'i-folder',read_file:'i-file',write_file:'i-edit',edit_file:'i-edit'};
+const TOOLICON={run_command:'i-term',web_search:'i-search',fetch_url:'i-web',download_file:'i-download',delete_path:'i-delete',list_files:'i-folder',read_file:'i-file',write_file:'i-edit',edit_file:'i-edit',
+  search_files:'i-search',find_files:'i-search',copy_path:'i-copy',move_path:'i-folder',http_request:'i-link',system_info:'i-pc',start_process:'i-play',process_output:'i-term',stop_process:'i-stop',
+  generate_image:'i-image',text_to_speech:'i-voice',remember:'i-save',knowledge_search:'i-doc',knowledge_add:'i-doc',create_tool:'i-tune',manage_tools:'i-tune'};
 function stepHTML(name,title,result,failed,running){
   const ic=failed?'i-warn':(TOOLICON[name]||'i-code');
   const head=`<summary>${running?'<span class="spin"></span>':icon(ic)}<span class="t">${esc(title||name)}</span>${result?icon('i-expand'):''}</summary>`;
   return `<details class="step${failed?' fail':''}">${head}${result?`<pre>${esc(result)}</pre>`:''}</details>`;
 }
 function askHTML(ev){
-  const what={run_command:'quiere ejecutar este comando',delete_path:'quiere borrar'}[ev.name]||'quiere hacer esto';
-  return `<div class="ask"><b>La IA ${what}:</b><code>${esc(ev.title.replace(/^(Ejecutar|Borrar): /,''))}</code>
+  const what={run_command:'quiere ejecutar este comando',delete_path:'quiere borrar',start_process:'quiere dejar en marcha este programa',
+    create_tool:'quiere crear una herramienta nueva',http_request:'quiere enviar esta petición',manage_tools:'quiere usar sus herramientas'}[ev.name]||'quiere hacer esto';
+  return `<div class="ask"><b>La IA ${what}:</b><code>${esc(ev.title.replace(/^(Ejecutar|Borrar|Arrancar en segundo plano): /,''))}</code>${ev.result?`<pre>${esc(ev.result)}</pre>`:''}
     <div class="row"><button class="btn filled" data-approve="yes" data-id="${esc(ev.id)}">${icon('i-check')}Permitir</button>
     <button class="btn tonal" data-approve="always" data-id="${esc(ev.id)}">Permitir siempre</button>
     <button class="btn text" data-approve="no" data-id="${esc(ev.id)}">No</button></div></div>`;
@@ -883,7 +896,21 @@ async function showLog(){
 /* ---------- Ajustes ---------- */
 async function loadSettings(){
   try{S.settings=await api('settings');fillSettings()}catch(e){fail(e)}
+  loadTools();
 }
+async function loadTools(){
+  try{
+    const r=await api('tools');
+    $('#sTools').innerHTML=r.tools.length?r.tools.map(t=>`<div class="trow">${icon('i-tune')}<div><b>${esc(t.name)}</b> <small>${esc(t.runtime)} · ${esc(t.description)}</small></div><button class="ib" title="Borrar" data-tooldel="${esc(t.name)}">${icon('i-delete')}</button></div>`).join('')
+      :'<p><small>Todavía no hay ninguna. Pídele por ejemplo: «crea una herramienta que me diga el tiempo de una ciudad».</small></p>';
+    $('#sToolsDir').textContent='Herramientas: '+r.dir+' · Conocimiento: '+r.knowledge;
+  }catch(e){fail(e)}
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tooldel]');if(!t)return;
+  if(!t.classList.contains('sure')){t.classList.add('sure');t.title='Pulsa otra vez para borrar';snack('Pulsa otra vez para borrar '+t.dataset.tooldel);setTimeout(()=>t.classList.remove('sure'),4000);return}
+  try{await api('tooldel',{name:t.dataset.tooldel});snack('Herramienta borrada');loadTools()}catch(err){fail(err)}
+});
 function fillSettings(){
   const s=S.settings;if(!s)return;
   $$('#sMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===(s.start_mode||'')));

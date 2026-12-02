@@ -192,7 +192,7 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, err)
 			return
 		}
-	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" {
+	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" && what != "tools" {
 		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
 		return
 	}
@@ -220,6 +220,14 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
 	case "projects":
 		writeJSON(w, map[string]any{"projects": c.Projects(), "pc": pcDir()})
+	case "tools":
+		writeJSON(w, map[string]any{"tools": CustomTools(), "dir": toolsDir(), "knowledge": knowledgeDir()})
+	case "tooldel":
+		if err := DeleteCustomTool(in.Name); err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	case "project":
 		var err error
 		switch in.What {

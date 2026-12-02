@@ -17,6 +17,11 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
   trabajo por proyecto. Te pide permiso antes de ejecutar o borrar.
 - **Gestor de proyectos**: cada proyecto con su conversación y su carpeta
   (`InfinitoPC/<proyecto>`). Guía: [guias/02-ordenador.md](guias/02-ordenador.md).
+- **Más herramientas y base de conocimiento** (1.4.0): la IA busca dentro de
+  los archivos, llama a APIs, deja servidores en marcha, crea imágenes y voz,
+  recuerda notas de cada proyecto y consulta una base de conocimiento local
+  (RAG) que le explica cómo **crear sus propias herramientas** cuando le
+  faltan. Guía: [guias/06-herramientas.md](guias/06-herramientas.md).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>
