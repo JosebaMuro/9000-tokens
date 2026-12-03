@@ -1,5 +1,14 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.4.0.a:
+
+- **El APK vuelve a llevar FreeLLMAPI dentro.** Desde la 1.3.0.a, al compilar
+  el APK se "limpiaba" el programa y se perdía el paquete con Node y
+  FreeLLMAPI (el APK pesaba 4 MB en lugar de unos 60). Ahora el APK lo
+  conserva y arranca FreeLLMAPI en el propio móvil, sin instalar nada aparte.
+- Cada release comprueba que el APK lleva FreeLLMAPI; si faltase, el release
+  falla en lugar de publicarse.
+
 Novedades de la 1.4.0:
 
 - **Más herramientas para la IA**: buscar texto dentro de los archivos

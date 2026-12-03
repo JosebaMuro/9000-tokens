@@ -92,6 +92,8 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk dist/infinito-android-arm64.apk
           # Móviles con páginas de 16 KB (Android 15+): todas las .so alineadas.
           python3 scripts/check-16k.py dist/infinito-android-arm64.apk
+          # FreeLLMAPI tiene que ir dentro del APK (paquete pegado a libinfinito.so).
+          python3 scripts/check-apk-pack.py dist/infinito-android-arm64.apk art/infinito-android-termux-arm64
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:

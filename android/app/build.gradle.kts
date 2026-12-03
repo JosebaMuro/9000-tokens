@@ -56,6 +56,12 @@ android {
         jniLibs.useLegacyPackaging = true
         // La libtermux.so del proyecto gana a la de la dependencia (4 KB).
         jniLibs.pickFirsts += "**/libtermux.so"
+        // NO QUITAR: libinfinito.so lleva FreeLLMAPI (Node + paquete offline)
+        // pegado al final del binario. Con el NDK configurado, Gradle hace
+        // "strip" de las .so y borra ese paquete: el APK de la 1.3.0.a y la
+        // 1.4.0 salió así (4 MB, sin FreeLLMAPI). scripts/check-apk-pack.py
+        // lo comprueba en cada release.
+        jniLibs.keepDebugSymbols += "**/libinfinito.so"
     }
 
     compileOptions {

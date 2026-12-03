@@ -2,8 +2,42 @@ name: apk-test
 on:
   workflow_dispatch:
   push:
-    paths: ["android/**", "scripts/apk-test.sh", ".github/workflows/apk-test.yml"]
+    paths: ["android/**", "scripts/apk-test.sh", "scripts/check-apk-pack.py", ".github/workflows/apk-test.yml"]
 jobs:
+  # FreeLLMAPI va pegado al final de libinfinito.so: el APK tiene que
+  # conservarlo tal cual (sin strip). Prueba rápida, sin emulador.
+  paquete:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: APK con un paquete de prueba pegado al binario
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          lib=android/app/src/main/jniLibs/arm64-v8a/libinfinito.so
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$lib" .
+          # Mismo formato que "infinito pack": datos + "INFPACK1" + desplazamiento.
+          python3 - "$lib" <<'PY'
+          import os, struct, sys
+          p = sys.argv[1]
+          off = os.path.getsize(p)
+          with open(p, "ab") as f:
+              f.write(os.urandom(4 << 20))
+              f.write(b"INFPACK1" + struct.pack("<Q", off))
+          PY
+          cp "$lib" "$RUNNER_TEMP/original.so"
+          gradle -p android assembleRelease -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
+          python3 scripts/check-apk-pack.py android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/original.so"
+          python3 scripts/check-16k.py android/app/build/outputs/apk/release/app-release.apk
   emulador:
     runs-on: ubuntu-24.04
     strategy:
