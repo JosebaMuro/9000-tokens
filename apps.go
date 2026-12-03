@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +24,10 @@ type appProc struct {
 	started time.Time
 	exitErr error
 	logPath string
+	// external: FreeLLMAPI ya estaba en marcha en su puerto (de un arranque
+	// anterior de Infinito, p. ej. al cambiar entre GUI y TUI en el APK) y lo
+	// reutilizamos en vez de lanzar otro, que fallaría con EADDRINUSE.
+	external bool
 }
 
 type AppManager struct {
@@ -127,8 +136,86 @@ func nodeEnv() []string {
 func (a *AppManager) Running(id string) bool {
 	p := a.proc(id)
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.cmd != nil
+	running, ext := p.cmd != nil, p.external
+	p.mu.Unlock()
+	if !running && ext {
+		running = portBusy(a.freePort())
+		if !running {
+			p.mu.Lock()
+			p.external = false
+			p.mu.Unlock()
+		}
+	}
+	return running
+}
+
+func (a *AppManager) freePort() string { return portOf(a.cfg.FreeLLMAPI.URL, "3001") }
+
+func freePidPath() string {
+	return filepath.Join(dataDir(), "data", "freellmapi", "infinito.pid")
+}
+
+func readFreePid() int {
+	b, err := os.ReadFile(freePidPath())
+	if err != nil {
+		return 0
+	}
+	var pid int
+	_, _ = fmt.Sscan(strings.TrimSpace(string(b)), &pid)
+	return pid
+}
+
+// portBusy: algo escucha en 127.0.0.1:port.
+func portBusy(port string) bool {
+	c, err := net.DialTimeout("tcp", "127.0.0.1:"+port, 400*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
+
+// freeStatus pregunta a FreeLLMAPI por su estado de cuenta. ok=false si lo
+// que escucha en el puerto no es FreeLLMAPI.
+func freeStatus(port string) (needsSetup bool, ok bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:"+port+"/api/auth/status", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false, false
+	}
+	defer resp.Body.Close()
+	var st map[string]any
+	if json.NewDecoder(resp.Body).Decode(&st) != nil {
+		return false, false
+	}
+	ns, has := st["needsSetup"].(bool)
+	return ns, has
+}
+
+// claimFreeLLMAPI deja hecha la configuración inicial de FreeLLMAPI: crea la
+// cuenta del panel (la de "escritorio", sin contraseña que recordar), así no
+// pide el código de configuración ni crear una cuenta. Solo funciona desde
+// este mismo equipo (FREEAPI_DESKTOP=1 y conexión local).
+func claimFreeLLMAPI(port string) bool {
+	ns, ok := freeStatus(port)
+	if !ok {
+		return false
+	}
+	if !ns {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "POST", "http://127.0.0.1:"+port+"/api/auth/desktop-session", bytes.NewReader([]byte("{}")))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == 200
 }
 
 func (a *AppManager) LastError(id string) error {
@@ -145,10 +232,35 @@ func (a *AppManager) Start(id string) error {
 	p := a.proc(id)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.cmd != nil {
+	if p.cmd != nil || p.external {
 		return nil
 	}
 	c := a.cfg
+	if id == "freellmapi" {
+		port := a.freePort()
+		// Un FreeLLMAPI anterior puede estar aún cerrándose: le damos unos
+		// segundos antes de decidir.
+		for i := 0; i < 16 && portBusy(port); i++ {
+			if _, ok := freeStatus(port); ok {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		if portBusy(port) {
+			if _, ok := freeStatus(port); !ok {
+				return fmt.Errorf("el puerto %s lo está usando otro programa: ciérralo o cambia la URL de FreeLLMAPI en la configuración", port)
+			}
+			// Ya hay un FreeLLMAPI en marcha: lo reutilizamos.
+			p.external, p.exitErr = true, nil
+			p.started = time.Now()
+			go a.syncFreeLLMAPIKey(func() bool {
+				p.mu.Lock()
+				defer p.mu.Unlock()
+				return p.external
+			})
+			return nil
+		}
+	}
 	var args []string
 	env := nodeEnv()
 	var dir string
@@ -165,7 +277,10 @@ func (a *AppManager) Start(id string) error {
 		_ = c.Save()
 		args = []string{appEntry(id)}
 		env = append(env,
-			"NODE_ENV=production", "HOST=127.0.0.1", "PORT="+portOf(c.FreeLLMAPI.URL, "3001"),
+			"NODE_ENV=production", "HOST=127.0.0.1",
+			// Modo "escritorio": el panel entra solo desde este equipo, sin
+			// código de configuración ni cuenta que crear.
+			"FREEAPI_DESKTOP=1", "PORT="+portOf(c.FreeLLMAPI.URL, "3001"),
 			"ENCRYPTION_KEY="+key,
 			"FREEAPI_ENV_PATH="+filepath.Join(data, ".env"),
 			"FREEAPI_DB_PATH="+filepath.Join(data, "freellmapi.db"),
@@ -194,7 +309,12 @@ func (a *AppManager) Start(id string) error {
 	p.started = time.Now()
 	p.exitErr = nil
 	if id == "freellmapi" {
-		go a.syncFreeLLMAPIKey(cmd)
+		_ = os.WriteFile(freePidPath(), []byte(fmt.Sprint(cmd.Process.Pid)), 0o600)
+		go a.syncFreeLLMAPIKey(func() bool {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			return p.cmd == cmd
+		})
 	}
 	go func() {
 		err := cmd.Wait()
@@ -202,6 +322,9 @@ func (a *AppManager) Start(id string) error {
 		p.mu.Lock()
 		if p.cmd == cmd {
 			p.cmd = nil
+			if id == "freellmapi" && readFreePid() == cmd.Process.Pid {
+				_ = os.Remove(freePidPath())
+			}
 			if err != nil {
 				p.exitErr = fmt.Errorf("se cerró: %v (mira el registro)", err)
 			}
@@ -211,14 +334,23 @@ func (a *AppManager) Start(id string) error {
 	return nil
 }
 
+// Stop cierra la app y espera a que suelte el puerto.
 func (a *AppManager) Stop(id string) {
 	p := a.proc(id)
 	p.mu.Lock()
 	cmd := p.cmd
-	p.cmd = nil
+	p.cmd, p.external = nil, false
 	p.mu.Unlock()
 	if cmd != nil && cmd.Process != nil {
-		killTree(cmd)
+		killPID(cmd.Process.Pid)
+	}
+	if id == "freellmapi" {
+		// Uno que dejó un arranque anterior (lo reutilizábamos o se quedó
+		// huérfano): solo si el número es de un Node, por si se ha reutilizado.
+		if pid := readFreePid(); pid > 0 && (cmd == nil || pid != cmd.Process.Pid) && pidIsNode(pid) {
+			killPID(pid)
+		}
+		_ = os.Remove(freePidPath())
 	}
 }
 
@@ -281,20 +413,26 @@ func portOf(url, def string) string {
 
 // syncFreeLLMAPIKey copia la clave unificada que FreeLLMAPI genera en su base
 // de datos a la configuración de Infinito, para que el chat pueda usarla.
-func (a *AppManager) syncFreeLLMAPIKey(cmd *exec.Cmd) {
+func (a *AppManager) syncFreeLLMAPIKey(alive func() bool) {
 	db := filepath.Join(dataDir(), "data", "freellmapi", "freellmapi.db")
 	script := `const {DatabaseSync}=require("node:sqlite");` +
 		`const d=new DatabaseSync(process.argv[1],{readOnly:true});` +
 		`const r=d.prepare("SELECT value FROM settings WHERE key='unified_api_key'").get();` +
 		`if(r)process.stdout.write(r.value)`
+	claimed, keyDone := false, false
 	for i := 0; i < 90; i++ {
 		time.Sleep(2 * time.Second)
-		p := a.proc("freellmapi")
-		p.mu.Lock()
-		alive := p.cmd == cmd
-		p.mu.Unlock()
-		if !alive {
+		if !alive() {
 			return
+		}
+		if !claimed {
+			claimed = claimFreeLLMAPI(a.freePort())
+		}
+		if keyDone {
+			if claimed {
+				return
+			}
+			continue
 		}
 		if _, err := os.Stat(db); err != nil {
 			continue
@@ -321,6 +459,9 @@ func (a *AppManager) syncFreeLLMAPIKey(cmd *exec.Cmd) {
 		if changed {
 			_ = c.Save()
 		}
-		return
+		keyDone = true
+		if claimed {
+			return
+		}
 	}
 }

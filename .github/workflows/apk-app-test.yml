@@ -7,10 +7,16 @@ on:
     inputs:
       binario:
         description: "Release del que tomar el paquete de Termux"
-        default: "v1.1.1.a"
+        default: "v1.4.0.a"
 jobs:
   emulador:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # 30: Android 11, cuyo seccomp mataba a Infinito con SIGSYS cuando
+        # se compilaba con GOOS=linux.
+        api: [30, 34]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -40,18 +46,20 @@ jobs:
           mkdir pk && zstd -d --long=31 -c pack.tar.zst | tar -x -C pk
           rm -rf pk/runtime/termux
           TERMUX_ARCH=x86_64 python3 scripts/termux_fetch.py pk/runtime/termux nodejs-lts ca-certificates
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o inf .
+          # Como el APK real: GOOS=android (en x86_64 Go necesita cgo con el NDK).
+          CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang" \
+            CGO_ENABLED=1 GOOS=android GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o inf .
           go build -o host .
           mkdir -p android/app/src/main/jniLibs/x86_64
           ./host pack pk inf android/app/src/main/jniLibs/x86_64/libinfinito.so
-          gradle -p android assembleDebug -Pabis=x86_64 --no-daemon
+          gradle -p android assembleDebug -Pabis=x86_64 -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           ram-size: 4096M

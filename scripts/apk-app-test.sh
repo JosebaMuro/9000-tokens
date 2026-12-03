@@ -19,6 +19,12 @@ for i in $(seq 1 40); do
   RA "tail -2 files/infinito/logs/freellmapi.log 2>/dev/null"
   echo "$ST" | grep -q '"ok":true' && { ok=1; break; }
 done
+# La configuración inicial de FreeLLMAPI tiene que quedar hecha sola.
+for i in $(seq 1 10); do
+  AUTH=$(curl -s -m 10 http://127.0.0.1:13001/api/auth/status); echo "auth: $AUTH"
+  echo "$AUTH" | grep -q '"needsSetup":false' && break; sleep 3
+done
+echo "$AUTH" | grep -q '"needsSetup":false' || { echo "FALLO: FreeLLMAPI sigue pidiendo la configuración inicial"; ok=0; }
 curl -s -m 60 -N -H "X-Token: $TOK" -X POST -d '{"text":"Hola"}' http://127.0.0.1:18686/app/api/chat | head -5
 curl -s -m 10 -H "X-Token: $TOK" http://127.0.0.1:18686/app/api/history | head -c 600; echo
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -40

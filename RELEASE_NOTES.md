@@ -1,5 +1,19 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.4.0.b:
+
+- **La app ya no se cierra con «SIGSYS: bad system call»** en móviles con
+  Android 11 o anterior (por ejemplo muchos Huawei). El programa de dentro del
+  APK y el de Termux se compilan ahora para Android, que evita las llamadas al
+  sistema que esos móviles bloquean.
+- **FreeLLMAPI ya no falla con «address already in use» (puerto 3001)**. Si al
+  volver a abrir la app o cambiar entre GUI y TUI seguía en marcha el
+  FreeLLMAPI anterior, Infinito lanzaba otro y fallaba. Ahora reutiliza el que
+  ya está funcionando, y al cerrar espera a que FreeLLMAPI se cierre del todo.
+- **FreeLLMAPI se configura solo**: ya no pide el código de configuración
+  inicial ni crear una cuenta para su panel; Infinito deja la cuenta hecha y
+  el panel entra directamente desde el propio equipo.
+
 Arreglos de la 1.4.0.a:
 
 - **El APK vuelve a llevar FreeLLMAPI dentro.** Desde la 1.3.0.a, al compilar
