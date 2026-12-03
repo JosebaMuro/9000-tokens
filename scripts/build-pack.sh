@@ -33,7 +33,10 @@ case "$TARGET" in
   termux-arm64)
     $PY "$ROOT/scripts/termux_fetch.py" "$PACK/runtime/termux" nodejs-lts ca-certificates
     NODE_VER="termux-$(grep '^nodejs-lts ' "$PACK/runtime/termux/PACKAGES.txt" | cut -d' ' -f2)"
-    GOOS=linux; GOARCH=arm64; EXE="" ;;
+    # GOOS=android (no linux): Go evita así las llamadas al sistema que el
+    # seccomp de Android 11 o anterior castiga con SIGSYS (pidfd, faccessat2…).
+    # Con GOOS=linux la app se cerraba con "SIGSYS: bad system call".
+    GOOS=android; GOARCH=arm64; EXE="" ;;
   *) echo "destino desconocido: $TARGET"; exit 2 ;;
 esac
 

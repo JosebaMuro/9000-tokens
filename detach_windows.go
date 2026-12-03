@@ -5,6 +5,7 @@ package main
 import (
 	"os/exec"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -20,4 +21,25 @@ func procGroup(cmd *exec.Cmd) {
 
 func killTree(cmd *exec.Cmd) {
 	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
+}
+
+// killPID cierra el proceso y sus hijos (taskkill espera a que terminen).
+func killPID(pid int) {
+	if pid <= 0 {
+		return
+	}
+	c := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	_ = c.Run()
+}
+
+// pidIsNode: el proceso existe y es node.exe.
+func pidIsNode(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	c := exec.Command("tasklist", "/NH", "/FI", "PID eq "+strconv.Itoa(pid))
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	out, err := c.Output()
+	return err == nil && strings.Contains(strings.ToLower(string(out)), "node.exe")
 }
