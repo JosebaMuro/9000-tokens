@@ -23,6 +23,13 @@ for i in $(seq 1 60); do
 done
 code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8686/app/)
 echo "página de la GUI: $code"; [ "$code" = 200 ] || ok=0
+# Los proveedores gratuitos sin clave tienen que quedar activados solos.
+for i in $(seq 1 20); do
+  grep -q '"freellmapi_proveedores"' "$INFINITO_HOME/config.json" && break; sleep 2
+done
+grep -A12 '"freellmapi_proveedores"' "$INFINITO_HOME/config.json" || true
+grep -q '"kilo"' "$INFINITO_HOME/config.json" \
+  || { echo "FALLO: no se activaron los proveedores gratuitos sin clave"; ok=0; }
 curl -s -m 60 -N -H 'X-Token: prueba' -X POST -d '{"text":"Hola"}' http://127.0.0.1:8686/app/api/chat | head -5 || true
 kill $PID 2>/dev/null || true
 sleep 2

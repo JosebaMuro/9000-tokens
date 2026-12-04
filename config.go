@@ -28,6 +28,9 @@ type Config struct {
 	// «auto» elige la estrategia de FreeLLMAPI (auto:fast/balanced/smart).
 	Reasoning        string `json:"reasoning"`
 	FreeLLMAPIEncKey string `json:"freellmapi_encryption_key"`
+	// FreeLLMAPIProviders: proveedores sin clave que Infinito ya activó en
+	// FreeLLMAPI (no se vuelven a activar si el usuario los quita).
+	FreeLLMAPIProviders []string `json:"freellmapi_proveedores,omitempty"`
 	// FreeLLMAPIManual: no arrancar FreeLLMAPI solo al abrir Infinito.
 	FreeLLMAPIManual bool `json:"freellmapi_manual,omitempty"`
 	// StartMode: "gui", "tui" o "" (preguntar al abrir).

@@ -1,5 +1,20 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.4.0.c:
+
+- **FreeLLMAPI usa todos los proveedores gratuitos que no piden clave.**
+  Hasta ahora FreeLLMAPI solo activaba él mismo algunos, y solo en una
+  instalación nueva con internet; en instalaciones anteriores o si la primera
+  sincronización fallaba, el chat se quedaba con muy pocos modelos. Ahora
+  Infinito activa al arrancar todos los proveedores sin clave que trae
+  FreeLLMAPI (Kilo, OVH AI Endpoints, AI Horde, Halx, Tanod, AISense,
+  ClassifierDev y los buscadores web Keenable y Parallel), también en
+  instalaciones que ya existían y los que lleguen en versiones futuras. Sus
+  modelos llegan con el catálogo de FreeLLMAPI en cuanto hay internet.
+- Si quitas uno en el panel de FreeLLMAPI, Infinito no lo vuelve a activar.
+- Para tener todavía más modelos puedes seguir añadiendo claves gratuitas
+  (Groq, Gemini, OpenRouter...) en el panel de FreeLLMAPI.
+
 Arreglos de la 1.4.0.b:
 
 - **La app ya no se cierra con «SIGSYS: bad system call»** en móviles con

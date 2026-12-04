@@ -419,7 +419,7 @@ func (a *AppManager) syncFreeLLMAPIKey(alive func() bool) {
 		`const d=new DatabaseSync(process.argv[1],{readOnly:true});` +
 		`const r=d.prepare("SELECT value FROM settings WHERE key='unified_api_key'").get();` +
 		`if(r)process.stdout.write(r.value)`
-	claimed, keyDone := false, false
+	claimed, keyDone, provDone := false, false, false
 	for i := 0; i < 90; i++ {
 		time.Sleep(2 * time.Second)
 		if !alive() {
@@ -428,8 +428,11 @@ func (a *AppManager) syncFreeLLMAPIKey(alive func() bool) {
 		if !claimed {
 			claimed = claimFreeLLMAPI(a.freePort())
 		}
+		if claimed && !provDone {
+			provDone = a.enableFreeProviders()
+		}
 		if keyDone {
-			if claimed {
+			if claimed && provDone {
 				return
 			}
 			continue
@@ -460,7 +463,7 @@ func (a *AppManager) syncFreeLLMAPIKey(alive func() bool) {
 			_ = c.Save()
 		}
 		keyDone = true
-		if claimed {
+		if claimed && provDone {
 			return
 		}
 	}
