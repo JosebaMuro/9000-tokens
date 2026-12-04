@@ -22,13 +22,15 @@ import (
 // soportan cuando se le pasan herramientas.
 
 const (
-	agentMaxSteps   = 24
-	toolOutMax      = 16000 // caracteres de salida que ve el modelo
-	toolOutStored   = 1500  // lo que queda de salidas antiguas al reenviar la charla
-	cmdDefaultSecs  = 120
-	cmdMaxSecs      = 900
-	fetchMaxChars   = 20000
-	downloadMaxSize = 512 << 20
+	// agentLoopRepeats: si el modelo pide exactamente las mismas acciones
+	// tantas veces seguidas, está atascado en un bucle y el agente se para.
+	agentLoopRepeats = 4
+	toolOutMax       = 16000 // caracteres de salida que ve el modelo
+	toolOutStored    = 1500  // lo que queda de salidas antiguas al reenviar la charla
+	cmdDefaultSecs   = 120
+	cmdMaxSecs       = 900
+	fetchMaxChars    = 20000
+	downloadMaxSize  = 512 << 20
 )
 
 // ToolEvent es un paso del agente que muestran la GUI y la TUI.
@@ -1017,7 +1019,12 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 		}
 		base, key := c.endpoint()
 		var tools []any
-		for step := 0; step < agentMaxSteps; step++ {
+		// Sin tope de pasos por defecto: el agente sigue hasta terminar. Se
+		// puede parar con «Detener» (GUI) o Esc (TUI); además se para solo si
+		// repite las mismas acciones o llega al tope opcional agent_max_pasos.
+		maxSteps := c.agentMaxSteps()
+		lastSig, repeats := "", 0
+		for step := 0; maxSteps <= 0 || step < maxSteps; step++ {
 			if agent {
 				// Se recalculan en cada paso: create_tool añade herramientas al momento.
 				tools = toolDefs()
@@ -1056,6 +1063,18 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 				}
 				return
 			}
+			if sig := callsSignature(calls); sig == lastSig {
+				repeats++
+			} else {
+				lastSig, repeats = sig, 1
+			}
+			if repeats >= agentLoopRepeats {
+				if strings.TrimSpace(text) != "" {
+					c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: strings.TrimSpace(text)}, Via: via})
+				}
+				c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: fmt.Sprintf("Me he parado porque estaba repitiendo la misma acción (%s) %d veces seguidas sin avanzar. Dime cómo sigo.", callsNames(calls), repeats)}, Via: "Infinito"})
+				return
+			}
 			c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: strings.TrimSpace(text), ToolCalls: calls}, Via: via})
 			for _, call := range calls {
 				if ctx.Err() != nil {
@@ -1069,9 +1088,44 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 				emit(chatEvent{Tool: &shown})
 			}
 		}
-		c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: fmt.Sprintf("Me he detenido tras %d pasos para no dar vueltas. Dime si sigo.", agentMaxSteps)}, Via: "Infinito"})
+		c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: fmt.Sprintf("Me he detenido tras %d pasos (tope «agent_max_pasos» de la configuración). Dime si sigo.", maxSteps)}, Via: "Infinito"})
 	}()
 	return out, nil
+}
+
+// agentMaxSteps: tope de pasos del agente; 0 = sin tope.
+func (c *Core) agentMaxSteps() int {
+	c.cfg.mu.RLock()
+	defer c.cfg.mu.RUnlock()
+	return c.cfg.AgentMaxSteps
+}
+
+// callsSignature resume las acciones pedidas (herramienta y argumentos, sin
+// los identificadores) para detectar si el modelo repite lo mismo.
+func callsSignature(calls []toolCall) string {
+	var b strings.Builder
+	for _, call := range calls {
+		var args any
+		a := call.Function.Arguments
+		if json.Unmarshal([]byte(a), &args) == nil {
+			if j, err := json.Marshal(args); err == nil {
+				a = string(j) // mismo orden de claves y sin espacios
+			}
+		}
+		b.WriteString(call.Function.Name)
+		b.WriteByte('(')
+		b.WriteString(a)
+		b.WriteString(")\n")
+	}
+	return b.String()
+}
+
+func callsNames(calls []toolCall) string {
+	names := make([]string, 0, len(calls))
+	for _, call := range calls {
+		names = append(names, call.Function.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func toolsUnsupported(err error) bool {
