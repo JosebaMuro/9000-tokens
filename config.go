@@ -41,6 +41,10 @@ type Config struct {
 	AgentOff bool `json:"agent_off,omitempty"`
 	// AgentAuto: no pedir permiso antes de ejecutar comandos o borrar.
 	AgentAuto bool `json:"agent_auto,omitempty"`
+	// AgentMaxSteps: tope de pasos del agente por mensaje. 0 (por defecto) =
+	// sin tope: sigue hasta terminar (se para con Detener/Esc o si se atasca
+	// repitiendo la misma acción).
+	AgentMaxSteps int `json:"agent_max_pasos,omitempty"`
 
 	mu   sync.RWMutex
 	path string

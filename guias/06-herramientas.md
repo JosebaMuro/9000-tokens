@@ -4,6 +4,15 @@ Desde la 1.4.0 la IA tiene más herramientas, una memoria por proyecto y una
 base de conocimiento local con la que aprende a crear herramientas nuevas
 cuando las necesita.
 
+## Tareas largas
+
+Desde la 1.4.0.d la IA ya no se para cada 24 pasos a preguntar si sigue:
+trabaja hasta terminar lo que le has pedido. Puedes pararla cuando quieras
+con «Detener» (GUI) o Esc (TUI). También se para sola si se atasca
+repitiendo exactamente la misma acción 4 veces seguidas. Si prefieres un
+tope de pasos, pon `"agent_max_pasos": 50` (o el número que quieras) en la
+configuración; 0 o sin poner es sin tope.
+
 ## Herramientas nuevas
 
 - Buscar texto dentro de los archivos del proyecto y buscar archivos por

@@ -1,5 +1,15 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.4.0.d:
+
+- **La IA ya no se detiene cada 24 pasos a preguntar si sigue.** Ahora
+  trabaja hasta terminar lo que le has pedido. Puedes pararla en cualquier
+  momento con «Detener» (GUI) o Esc (TUI).
+- Para que no se quede dando vueltas, se para sola si repite exactamente la
+  misma acción 4 veces seguidas y te dice cuál era.
+- Quien quiera un tope puede poner `"agent_max_pasos"` en la configuración
+  (sin poner o 0 = sin tope).
+
 Arreglos de la 1.4.0.c:
 
 - **FreeLLMAPI usa todos los proveedores gratuitos que no piden clave.**

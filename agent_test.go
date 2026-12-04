@@ -329,3 +329,57 @@ func TestSearchDDGParse(t *testing.T) {
 		t.Fatalf("%v %+v", err, h)
 	}
 }
+
+func TestAgentNoStepLimit(t *testing.T) {
+	cfg, core := agentCore(t)
+	cfg.AgentAuto = true
+	// 40 pasos distintos: antes se paraba en el 24 y preguntaba.
+	var turns [][]toolCall
+	for i := 0; i < 40; i++ {
+		turns = append(turns, []toolCall{mkCall(fmt.Sprintf("s%d", i), "write_file",
+			map[string]any{"path": fmt.Sprintf("f%d.txt", i), "content": "x"})})
+	}
+	f := &fakeLLM{turns: turns}
+	srv := httptest.NewServer(http.HandlerFunc(f.handler))
+	defer srv.Close()
+	cfg.FreeLLMAPI.URL = srv.URL
+	runChat(t, core, "haz 40 archivos", nil)
+	h := core.History()
+	if last := h[len(h)-1]; last.Content != "Todo listo." {
+		t.Fatalf("no terminó la tarea: %+v", last)
+	}
+	if _, err := os.Stat(filepath.Join(core.Workspace(), "f39.txt")); err != nil {
+		t.Fatalf("falta el último archivo: %v", err)
+	}
+}
+
+func TestAgentLoopDetection(t *testing.T) {
+	cfg, core := agentCore(t)
+	cfg.AgentAuto = true
+	var turns [][]toolCall
+	for i := 0; i < 20; i++ {
+		turns = append(turns, []toolCall{mkCall(fmt.Sprintf("r%d", i), "read_file", map[string]any{"path": "nada.txt"})})
+	}
+	f := &fakeLLM{turns: turns}
+	srv := httptest.NewServer(http.HandlerFunc(f.handler))
+	defer srv.Close()
+	cfg.FreeLLMAPI.URL = srv.URL
+	runChat(t, core, "lee", nil)
+	h := core.History()
+	last := h[len(h)-1]
+	if !strings.Contains(last.Content, "repitiendo") || len(f.reqs) != agentLoopRepeats {
+		t.Fatalf("no detectó el bucle: %d peticiones, %+v", len(f.reqs), last)
+	}
+
+	// Tope opcional de la configuración.
+	f2 := &fakeLLM{turns: turns}
+	srv2 := httptest.NewServer(http.HandlerFunc(f2.handler))
+	defer srv2.Close()
+	cfg.FreeLLMAPI.URL = srv2.URL
+	cfg.AgentMaxSteps = 2
+	runChat(t, core, "lee", nil)
+	h = core.History()
+	if last := h[len(h)-1]; !strings.Contains(last.Content, "2 pasos") || len(f2.reqs) != 2 {
+		t.Fatalf("tope: %d peticiones, %+v", len(f2.reqs), last)
+	}
+}
