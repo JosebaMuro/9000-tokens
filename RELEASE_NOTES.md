@@ -1,5 +1,15 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Arreglos de la 1.4.0.e:
+
+- **FreeLLMAPI actualizado a su versión más reciente** (4 de diciembre,
+  tras la 0.16.64 de escritorio). Trae arreglos en el reparto entre
+  proveedores (los fallos de una clave ya no castigan al modelo entero),
+  en el estado de `/v1/providers`, en los streams de Puter que se cortaban a
+  los 90 s, en los proveedores propios sin clave que impedían arrancar el
+  servidor y en la generación de imágenes (`response_format` y edición de
+  imágenes).
+
 Arreglos de la 1.4.0.d:
 
 - **La IA ya no se detiene cada 24 pasos a preguntar si sigue.** Ahora
