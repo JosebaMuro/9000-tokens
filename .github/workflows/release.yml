@@ -49,6 +49,22 @@ jobs:
       - name: Probar el binario completo
         if: matrix.target != 'termux-arm64'
         run: scripts/smoke-test.sh dist
+      # Instalador MSI de Windows con el .exe completo dentro.
+      - name: Instalar WiX
+        if: matrix.target == 'win-x64'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+          "$USERPROFILE/.dotnet/tools/wix" extension add -g WixToolset.UI.wixext/5.0.2
+      - name: Construir MSI
+        if: matrix.target == 'win-x64'
+        env:
+          VERSION: ${{ github.event.inputs.tag || github.ref_name }}
+        run: scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi
+      - name: Probar MSI (instalar, actualizar, desinstalar)
+        if: matrix.target == 'win-x64'
+        shell: pwsh
+        run: ./scripts/msi-test.ps1 dist/infinito-win-x64.msi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}

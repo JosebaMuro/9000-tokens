@@ -1,0 +1,46 @@
+name: Prueba del MSI
+
+# Construye el instalador con la versión ligera (rápido) y lo instala,
+# actualiza y desinstala en Windows. El MSI del release lleva la completa.
+on:
+  push:
+    paths:
+      - installer/**
+      - scripts/build-msi.sh
+      - scripts/msi-test.ps1
+      - .github/workflows/msi-test.yml
+  workflow_dispatch:
+
+jobs:
+  msi:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compilar infinito.exe (ligero)
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v0.0.0-prueba" -o dist/infinito-win-x64-ligero.exe .
+      - name: Instalar WiX
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+          "$USERPROFILE/.dotnet/tools/wix" extension add -g WixToolset.UI.wixext/5.0.2
+      - name: Construir MSI
+        env:
+          VERSION: v1.4.0.e
+        run: scripts/build-msi.sh dist/infinito-win-x64-ligero.exe dist/infinito-win-x64.msi
+      - name: Probar MSI
+        shell: pwsh
+        run: ./scripts/msi-test.ps1 dist/infinito-win-x64.msi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msi-prueba
+          path: |
+            dist/*.msi
+            ${{ runner.temp }}/msi/*.log
+          retention-days: 3
