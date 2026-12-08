@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Instalador MSI de Infinito para Windows (WiX Toolset 5).
+  Lo genera scripts/build-msi.sh a partir de infinito-win-x64.exe.
+  Variables: Version (x.y.z numérica), Exe (ruta del .exe), Icon (ruta del .ico).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Infinito"
+           Manufacturer="JosebaMuro"
+           Version="$(Version)"
+           UpgradeCode="4adc48ed-2c97-42ec-90c5-e1ab3ac3e8d7"
+           Scope="perMachine"
+           Language="3082"
+           Codepage="1252"
+           Compressed="yes">
+    <SummaryInformation Description="Infinito: chat de IA gratis con FreeLLMAPI (GUI y TUI)" Codepage="1252" />
+
+    <!-- Una versión nueva sustituye a la anterior; no deja instalar una más vieja encima. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Ya hay instalada una versión más nueva de Infinito." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="infinito.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="infinito.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/JosebaMuro/9000-tokens" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/JosebaMuro/9000-tokens/issues" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Infinito" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="MenuFolder" Name="Infinito" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Infinito" Title="Infinito" Level="1" ConfigurableDirectory="INSTALLFOLDER"
+             Description="Infinito con FreeLLMAPI y Node.js dentro (funciona sin internet).">
+      <ComponentRef Id="Programa" />
+      <ComponentRef Id="Ruta" />
+      <ComponentRef Id="AccesosMenu" />
+      <Feature Id="Escritorio" Title="Acceso directo en el escritorio" Level="1">
+        <ComponentRef Id="AccesoEscritorio" />
+      </Feature>
+    </Feature>
+
+    <!-- El programa. Los datos (FreeLLMAPI, Node, chats) van a %LOCALAPPDATA%\infinito
+         la primera vez que se abre, así que Archivos de programa puede ser de solo lectura. -->
+    <Component Id="Programa" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="InfinitoExe" Name="infinito.exe" Source="$(Exe)" KeyPath="yes" />
+    </Component>
+
+    <!-- «infinito» desde cualquier terminal (cmd, PowerShell, Windows Terminal). -->
+    <Component Id="Ruta" Directory="INSTALLFOLDER" Guid="6c0d6a3e-8f0b-4d55-9b0a-2f6c4f5e9a11" Bitness="always64">
+      <Environment Id="PATH" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="yes" Permanent="no" />
+      <CreateFolder />
+    </Component>
+
+    <Component Id="AccesosMenu" Directory="MenuFolder" Guid="0f3b6a52-2e1d-4c7e-a8a4-7d1f5e2b6c90">
+      <Shortcut Id="MenuInfinito" Name="Infinito" Description="Abrir Infinito (elige GUI o TUI)"
+                Target="[INSTALLFOLDER]infinito.exe" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+      <Shortcut Id="MenuGui" Name="Infinito (GUI)" Description="Abrir Infinito con la interfaz gráfica"
+                Target="[INSTALLFOLDER]infinito.exe" Arguments="gui" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+      <Shortcut Id="MenuTui" Name="Infinito (TUI)" Description="Abrir Infinito en la terminal"
+                Target="[INSTALLFOLDER]infinito.exe" Arguments="tui" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+      <RemoveFolder Id="QuitarMenu" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="Software\Infinito" Name="AccesosMenu" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="AccesoEscritorio" Directory="DesktopFolder" Guid="b5e7c1d4-3a2f-4e8b-9c6d-1a0f2e3d4c5b">
+      <Shortcut Id="EscritorioInfinito" Name="Infinito" Description="Abrir Infinito"
+                Target="[INSTALLFOLDER]infinito.exe" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+      <RegistryValue Root="HKLM" Key="Software\Infinito" Name="AccesoEscritorio" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- Asistente en español: bienvenida, licencia, carpeta, instalar. -->
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(License)" />
+  </Package>
+</Wix>

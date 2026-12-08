@@ -1,5 +1,22 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.5.0:
+
+- **Instalador MSI para Windows** (`infinito-win-x64.msi`). Instala Infinito
+  completo (con FreeLLMAPI y Node.js dentro, sin internet) en
+  `Archivos de programa\Infinito` con un asistente en español, y añade:
+  - en el menú Inicio, una carpeta Infinito con «Infinito» (te deja elegir),
+    «Infinito (GUI)» e «Infinito (TUI)»;
+  - un acceso directo en el escritorio (se puede quitar en el asistente);
+  - el comando `infinito` en cualquier terminal (cmd, PowerShell).
+- Se desinstala desde Configuración → Aplicaciones, y al instalar una versión
+  nueva sustituye a la anterior sola. Tus chats y tu configuración no se
+  borran al desinstalar ni al actualizar.
+- Windows puede avisar con SmartScreen porque el instalador no está firmado:
+  «Más información» → «Ejecutar de todas formas».
+- Cada release prueba el MSI en Windows (instalar, reinstalar y desinstalar)
+  antes de publicarse.
+
 Arreglos de la 1.4.0.e:
 
 - **FreeLLMAPI actualizado a su versión más reciente** (4 de diciembre,

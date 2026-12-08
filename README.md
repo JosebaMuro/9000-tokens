@@ -33,6 +33,7 @@ En [Releases](../../releases) hay dos versiones por sistema:
 | Sistema | Completa (offline, 280–400 MB) | Ligera (~10 MB) |
 | --- | --- | --- |
 | **Android (app, sin Termux)** | `infinito-android-arm64.apk` | |
+| **Windows x64 (instalador)** | `infinito-win-x64.msi` | |
 | Windows x64 | `infinito-win-x64.exe` | `infinito-win-x64-ligero.exe` |
 | Linux x64 | `infinito-linux-x64` | `infinito-linux-x64-ligero` |
 | Linux ARM64 | `infinito-linux-arm64` | `infinito-linux-arm64-ligero` |
@@ -42,6 +43,14 @@ En Android, lo más fácil es el APK: se instala como cualquier app, al abrirlo
 eliges la app visual o la terminal (con teclas extra: Esc, Tab, Ctrl,
 flechas, zoom) y sigue funcionando en segundo plano. Se instala fuera de
 Google Play.
+
+En Windows, lo más fácil es el instalador `infinito-win-x64.msi`: lo instala
+en `Archivos de programa\Infinito`, añade Infinito, Infinito (GUI) e
+Infinito (TUI) al menú Inicio, un acceso en el escritorio y el comando
+`infinito` a cualquier terminal. Se desinstala desde Aplicaciones instaladas
+y una versión nueva sustituye a la anterior sin desinstalar nada. Windows
+puede avisar con SmartScreen porque el instalador no está firmado: «Más
+información» → «Ejecutar de todas formas».
 
 ```bash
 chmod +x infinito-linux-x64
