@@ -27,7 +27,14 @@ case "$TARGET" in
     GOOS=linux; GOARCH="${a/x64/amd64}"; EXE="" ;;
   win-x64)
     curl -fsSLo "$WORK/node.zip" "https://nodejs.org/dist/$NODE_VER/node-$NODE_VER-win-x64.zip"
-    (cd "$PACK/runtime" && unzip -q "$WORK/node.zip")
+    # La imagen de Windows de GitHub ya no trae unzip: 7z o PowerShell.
+    if command -v unzip >/dev/null; then
+      (cd "$PACK/runtime" && unzip -q "$WORK/node.zip")
+    elif command -v 7z >/dev/null; then
+      (cd "$PACK/runtime" && 7z x -y -bd "$WORK/node.zip" >/dev/null)
+    else
+      powershell.exe -NoProfile -Command "Expand-Archive -Force -Path '$(cygpath -w "$WORK/node.zip")' -DestinationPath '$(cygpath -w "$PACK/runtime")'"
+    fi
     mv "$PACK/runtime/node-$NODE_VER-win-x64" "$PACK/runtime/node"
     GOOS=windows; GOARCH=amd64; EXE=".exe" ;;
   termux-arm64)
