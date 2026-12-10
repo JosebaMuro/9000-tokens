@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -62,7 +63,9 @@ func findBrowser() string {
 	if p := secret("BROWSER_PATH"); p != "" {
 		return p
 	}
-	names := []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome", "microsoft-edge", "microsoft-edge-stable", "brave-browser", "msedge"}
+	// Chrome antes que chromium: en Ubuntu, chromium es un snap que no
+	// arranca con perfiles fuera de su caja.
+	names := []string{"google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser", "msedge"}
 	for _, n := range names {
 		if p, err := exec.LookPath(n); err == nil {
 			return p
@@ -120,6 +123,18 @@ func startBrowser(visible bool) (*cdpBrowser, error) {
 	if exe == "" {
 		return nil, fmt.Errorf("%s", browserMissing())
 	}
+	b, err := launchBrowser(exe, visible, false)
+	if err != nil && errors.Is(err, errBrowserExited) && runtime.GOOS != "windows" {
+		// Ubuntu 23.10+ y otros limitan el sandbox de Chrome (AppArmor):
+		// se prueba otra vez sin él.
+		b, err = launchBrowser(exe, visible, true)
+	}
+	return b, err
+}
+
+var errBrowserExited = errors.New("el navegador se cerró al abrirse")
+
+func launchBrowser(exe string, visible, noSandbox bool) (*cdpBrowser, error) {
 	dir := browserDataDir()
 	_ = os.MkdirAll(dir, 0o700)
 	portFile := filepath.Join(dir, "DevToolsActivePort")
@@ -130,7 +145,7 @@ func startBrowser(visible bool) (*cdpBrowser, error) {
 	if !visible {
 		args = append(args, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio")
 	}
-	if os.Geteuid() == 0 || isTermux() {
+	if noSandbox || os.Geteuid() == 0 || isTermux() {
 		args = append(args, "--no-sandbox")
 	}
 	args = append(args, "about:blank")
@@ -153,7 +168,7 @@ func startBrowser(visible bool) (*cdpBrowser, error) {
 		}
 		select {
 		case <-exited:
-			return nil, fmt.Errorf("el navegador (%s) se cerró al abrirse; puede que otro Infinito lo esté usando o que falten bibliotecas", filepath.Base(exe))
+			return nil, fmt.Errorf("%w (%s); puede que otro Infinito lo esté usando o que falten bibliotecas", errBrowserExited, filepath.Base(exe))
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
