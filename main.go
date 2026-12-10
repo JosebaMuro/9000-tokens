@@ -14,7 +14,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.4.0.e"
+var version = "1.6.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -26,6 +26,10 @@ Uso:
   infinito tui             abre la interfaz de terminal
   infinito serve           solo arranca FreeLLMAPI (API en :3001), sin interfaz
   infinito install         instala Node y FreeLLMAPI desde el paquete incluido
+  infinito tareas          lanza las tareas programadas por la IA sin interfaz
+                           (para dejarlo siempre en marcha: servicio, Termux:Boot…)
+  infinito tareas lista    enseña las tareas programadas
+  infinito tarea ID        ejecuta ya una tarea y enseña el resultado
   infinito config          muestra dónde está el archivo de configuración
   infinito version         muestra la versión
 
@@ -77,6 +81,10 @@ func main() {
 		runServe(cfg)
 	case "install":
 		runInstall()
+	case "tareas", "tasks":
+		runTasks(cfg, args[1:])
+	case "tarea", "task":
+		runOneTask(cfg, args[1:])
 	case "pack":
 		if err := runPack(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -124,6 +132,7 @@ func setupTerminal() {
 func runTUI(cfg *Config) {
 	apps := NewAppManager(cfg)
 	core := NewCore(cfg, apps)
+	core.StartScheduler()
 	setupTerminal()
 	p := tea.NewProgram(newModel(cfg, core), tea.WithAltScreen(), tea.WithMouseCellMotion())
 	onExit(apps, func() { p.Kill() })
@@ -150,6 +159,7 @@ func runGUI(cfg *Config, open bool) {
 		os.Exit(1)
 	}
 	core.Boot()
+	core.StartScheduler()
 	fmt.Printf("Infinito %s: interfaz gráfica en %s\n", version, url)
 	if open {
 		if err := openURL(url); err != nil {

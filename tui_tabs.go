@@ -145,7 +145,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -352,6 +352,37 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		} else {
 			m.setFlash("Solo chat: la IA no usará herramientas")
 		}
+	case "/tareas", "/tasks":
+		f := strings.Fields(rest)
+		if len(f) == 2 {
+			act := map[string]string{"lanzar": "run", "run": "run", "pausar": "pause", "pause": "pause",
+				"seguir": "resume", "resume": "resume", "borrar": "delete", "delete": "delete"}[f[0]]
+			if act == "" {
+				m.setFlash("Uso: /tareas lanzar|pausar|seguir|borrar ID")
+				return nil
+			}
+			out, _ := m.core.manageTasksTool(map[string]any{"action": act, "id": f[1]})
+			m.setFlash(out)
+			return nil
+		}
+		out, _ := m.core.manageTasksTool(map[string]any{"action": "list"})
+		if len(LoadTasks()) > 0 {
+			out += "/tareas lanzar|pausar|seguir|borrar ID"
+		} else {
+			out += " Pídeselas a la IA: «cada día a las 8 resúmeme las noticias de…»."
+		}
+		m.setFlash(strings.TrimSpace(out))
+	case "/avisos", "/notices":
+		l := Notices()
+		if len(l) == 0 {
+			m.setFlash("No hay avisos. Están también en " + noticesLog())
+			return nil
+		}
+		var lines []string
+		for _, n := range l[max(0, len(l)-5):] {
+			lines = append(lines, n.Time.Format("15:04")+" "+n.Title+": "+short(strings.ReplaceAll(n.Text, "\n", " "), 160))
+		}
+		m.setFlash(strings.Join(lines, "\n"))
 	case "/herramientas", "/tools":
 		f := strings.Fields(rest)
 		if len(f) == 2 && (f[0] == "borrar" || f[0] == "delete") {

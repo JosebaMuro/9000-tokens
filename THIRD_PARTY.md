@@ -12,3 +12,12 @@ modificar, estos programas con sus propias licencias:
 
 
 - github.com/muesli/cancelreader (MIT): copia parcheada en third_party/cancelreader para usar epoll_pwait en Android.
+
+Bibliotecas de Go añadidas en la 1.6.0 (compiladas dentro del binario):
+
+- github.com/andybalholm/cascadia (BSD-2-Clause): selectores CSS para scrape_page.
+- github.com/coder/websocket (ISC): conexión con el navegador (DevTools).
+- github.com/emersion/go-imap, go-message, go-sasl, go-textwrapper (MIT): leer correo por IMAP.
+- github.com/go-pdf/fpdf (MIT): crear PDF.
+- github.com/ledongthuc/pdf (BSD-3-Clause): leer el texto de los PDF.
+- golang.org/x/net (BSD-3-Clause): analizar HTML.

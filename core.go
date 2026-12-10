@@ -611,6 +611,7 @@ type Status struct {
 	Workspace  string     `json:"workspace"`
 	Agent      bool       `json:"agent"`
 	Approval   *ToolEvent `json:"approval,omitempty"`
+	Notice     *Notice    `json:"notice,omitempty"` // último aviso (tareas, notify)
 }
 
 // Refresh comprueba si FreeLLMAPI responde (como mucho cada 2 s).
@@ -651,6 +652,9 @@ func (c *Core) Status() Status {
 	}
 	if s.Model == "" {
 		s.Model = "auto"
+	}
+	if l := Notices(); len(l) > 0 {
+		s.Notice = &l[len(l)-1]
 	}
 	if !c.ok && c.lastErr != "" && running {
 		s.Error = c.lastErr

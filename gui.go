@@ -192,7 +192,7 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, err)
 			return
 		}
-	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" && what != "tools" {
+	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" && what != "tools" && what != "tasks" {
 		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
 		return
 	}
@@ -222,6 +222,30 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"projects": c.Projects(), "pc": pcDir()})
 	case "tools":
 		writeJSON(w, map[string]any{"tools": CustomTools(), "dir": toolsDir(), "knowledge": knowledgeDir()})
+	case "tasks":
+		tasks := LoadTasks()
+		if tasks == nil {
+			tasks = []*Task{}
+		}
+		writeJSON(w, map[string]any{"tasks": tasks, "notices": Notices(), "channels": notifyChannels()})
+	case "task":
+		var err error
+		switch in.What {
+		case "run":
+			err = c.RunTaskNow(in.ID)
+		case "pause", "resume", "delete":
+			out, ok := c.manageTasksTool(map[string]any{"action": in.What, "id": in.ID})
+			if !ok {
+				err = errors.New(out)
+			}
+		default:
+			err = errors.New("acción desconocida")
+		}
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	case "tooldel":
 		if err := DeleteCustomTool(in.Name); err != nil {
 			writeErr(w, err)

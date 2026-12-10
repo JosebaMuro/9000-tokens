@@ -41,6 +41,25 @@ que no está aquí.
   documentos.
 - knowledge_add: guarda un documento nuevo en la base de conocimiento.
 
+## Trabajar solo (1.6.0; detalles en «Trabajar solo»)
+
+- plan: lista de pasos de un trabajo largo; márcalos al acabar.
+- delegate_task: subagentes con su propio contexto (no ven la conversación).
+- schedule_task / manage_tasks: tareas programadas (cron, every, at) y
+  vigilantes de carpetas (watch). Crear pide permiso.
+- notify: avisar al usuario (sistema, ntfy, Telegram, Discord, Slack,
+  webhook, correo).
+- secrets: guardar claves; úsalas como {{secret:NOMBRE}} o $NOMBRE.
+- send_email (pide permiso) / read_email: correo por SMTP e IMAP.
+- browser: Chrome/Edge sin ventana: abrir, pulsar, escribir, capturas, PDF.
+- scrape_page: datos de una web con selectores CSS, enlaces o tablas.
+- read_document / create_document: PDF, Word, Excel, PowerPoint, ODF, EPUB.
+- archive: zip y tar.gz. run_code: python, javascript, bash, powershell, go
+  (pide permiso). git: git sin shell (push, reset… piden permiso).
+- clipboard, wait_for (url, puerto, archivo, proceso), generate_video,
+  transcribe_audio, analyze_image (OCR y descripción).
+- remember con scope=global: memoria para todos los proyectos.
+
 ## Herramientas propias
 
 - create_tool: crea o reemplaza una herramienta propia (pide permiso).
