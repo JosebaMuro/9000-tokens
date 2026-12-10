@@ -1,5 +1,33 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.6.0: **la IA trabaja sola**.
+
+- **Tareas programadas**: pídele algo para más tarde o que se repita («cada
+  día laborable a las 8…», «cada 6 horas mira el precio de…», «el viernes a
+  las 18:00…») y lo hace sola, en la carpeta del proyecto, sin escribir en
+  tu chat. Admite cron, intervalos, una sola vez y **vigilar carpetas**
+  (se ejecuta cuando aparecen o cambian archivos). Se ven y controlan en
+  Ajustes → Tareas programadas, con `/tareas` en la TUI y con
+  `infinito tareas` (sin interfaz, para tenerlas siempre en marcha).
+- **Avisos**: notificación del sistema (Windows, Linux, Termux:API) y en la
+  GUI, y al móvil por ntfy, Telegram, Discord, Slack, webhook o correo.
+- **Subagentes**: reparte trabajo entre otros agentes con su propio contexto
+  (en paralelo si no pide permisos), y **plan** de trabajo que va marcando.
+- **Navegador de verdad**: Chrome, Edge o Chromium sin ventana para webs con
+  JavaScript, iniciar sesión, pulsar, rellenar formularios, capturas y PDF.
+- **Correo**: leer, buscar y guardar adjuntos (IMAP) y enviar con adjuntos
+  (SMTP). Gmail, Outlook, Yahoo, iCloud… se configuran solos.
+- **Secretos**: guarda claves y contraseñas aparte; la IA nunca ve los
+  valores y se tapan si aparecen en una salida.
+- **Documentos**: lee PDF, Word, Excel, PowerPoint, OpenDocument, EPUB y RTF;
+  crea Word, Excel, PDF y HTML. Sin programas externos.
+- Y además: sacar datos de webs con selectores CSS o tablas, comprimir y
+  descomprimir zip/tar.gz, ejecutar código (Python, JavaScript, bash,
+  PowerShell, Go), git, portapapeles, esperar a webs/puertos/archivos,
+  vídeo con IA, transcribir audio, mirar imágenes (OCR) y memoria general
+  para todos los proyectos.
+- Guía: `guias/07-automatizacion.md`.
+
 Novedades de la 1.5.0:
 
 - **Instalador MSI para Windows** (`infinito-win-x64.msi`). Instala Infinito

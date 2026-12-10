@@ -105,6 +105,7 @@ var moreTools = []toolSpec{
 		Params: map[string]any{
 			"note":  str("La nota, corta y concreta."),
 			"clear": boolean("true para vaciar la memoria antes de guardar (úsalo solo si el usuario lo pide)."),
+			"scope": str("«proyecto» (por defecto) o «global»: la memoria global se ve en todos los proyectos (gustos del usuario, sus datos, cómo quiere las cosas)."),
 		}, Req: []string{"note"}},
 }
 
@@ -161,6 +162,9 @@ func extraTitle(name string, a map[string]any) string {
 			return "Probar la herramienta " + argStr(a, "name")
 		}
 		return "Ver mis herramientas"
+	}
+	if t := autoTitle(name, a); t != "" {
+		return t
 	}
 	if t := findCustomTool(name); t != nil {
 		return "Herramienta " + name
@@ -224,15 +228,22 @@ func (c *Core) runExtraTool(ctx context.Context, name string, a map[string]any, 
 	case "system_info":
 		return c.systemInfo(ws), true
 	case "start_process":
-		return startProcess(ws, argStr(a, "command"), argInt(a, "wait_seconds"))
+		cmdText, err := expandSecrets(argStr(a, "command"))
+		if err != nil {
+			return err.Error(), false
+		}
+		return startProcess(ws, cmdText, argInt(a, "wait_seconds"))
 	case "process_output":
 		return processOutput(argStr(a, "id"))
 	case "stop_process":
 		return stopProcess(argStr(a, "id"))
-	case "generate_image", "text_to_speech":
+	case "generate_image", "text_to_speech", "generate_video":
 		kind, prompt, dir := "image", argStr(a, "prompt"), "imagenes"
 		if name == "text_to_speech" {
 			kind, prompt, dir = "audio", argStr(a, "text"), "audio"
+		}
+		if name == "generate_video" {
+			kind, dir = "video", "videos"
 		}
 		files, via, err := c.generate(ctx, kind, prompt)
 		if err != nil {
@@ -267,7 +278,7 @@ func (c *Core) runExtraTool(ctx context.Context, name string, a map[string]any, 
 		}
 		return fmt.Sprintf("Guardado en el proyecto: %s (también en Archivos: %s) · %s", strings.Join(out, ", "), strings.Join(files, ", "), via), true
 	case "remember":
-		return c.rememberTool(argStr(a, "note"), argBool(a, "clear"))
+		return c.rememberTool(ws, argStr(a, "note"), argBool(a, "clear"), argStr(a, "scope") == "global")
 	case "knowledge_search":
 		return knowledgeSearchTool(argStr(a, "query"), argInt(a, "max_results"))
 	case "knowledge_add":
@@ -276,6 +287,9 @@ func (c *Core) runExtraTool(ctx context.Context, name string, a map[string]any, 
 		return c.createToolTool(ctx, a)
 	case "manage_tools":
 		return c.manageToolsTool(ctx, a)
+	}
+	if out, ok, handled := c.runAutoTool(ctx, name, a, ws); handled {
+		return out, ok
 	}
 	if t := findCustomTool(name); t != nil {
 		return t.run(ctx, ws, a)
@@ -443,6 +457,11 @@ func copyTree(src, dst string) error {
 // ---------- HTTP ----------
 
 func httpRequestTool(ctx context.Context, a map[string]any) (string, bool) {
+	ea, err := expandSecretsAny(a)
+	if err != nil {
+		return err.Error(), false
+	}
+	a = ea.(map[string]any)
 	u := strings.TrimSpace(argStr(a, "url"))
 	if err := checkURL(u); err != nil {
 		return err.Error(), false
@@ -682,8 +701,11 @@ func stopProcess(id string) (string, bool) {
 	return "Parado " + id + ".", true
 }
 
-// StopProcesses para todos los procesos en segundo plano (al salir).
+// StopProcesses para todos los procesos en segundo plano (al salir), el
+// navegador de la IA y el planificador de tareas.
 func StopProcesses() {
+	closeBrowser()
+	StopScheduler()
 	bgProcs.Lock()
 	var ids []string
 	for k := range bgProcs.m {
@@ -701,8 +723,10 @@ const memoryMax = 6000
 
 func memoryPath(ws string) string { return filepath.Join(ws, ".infinito", "memoria.md") }
 
-func (c *Core) projectMemory() string {
-	b, err := os.ReadFile(memoryPath(c.Workspace()))
+func (c *Core) projectMemory() string { return projectMemoryAt(c.Workspace()) }
+
+func projectMemoryAt(ws string) string {
+	b, err := os.ReadFile(memoryPath(ws))
 	if err != nil {
 		return ""
 	}
@@ -713,12 +737,16 @@ func (c *Core) projectMemory() string {
 	return s
 }
 
-func (c *Core) rememberTool(note string, clear bool) (string, bool) {
+func (c *Core) rememberTool(ws, note string, clear, global bool) (string, bool) {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return "La nota está vacía.", false
 	}
-	p := memoryPath(c.Workspace())
+	p := memoryPath(ws)
+	where := "la memoria del proyecto"
+	if global {
+		p, where = globalMemoryPath(), "la memoria general (todos los proyectos)"
+	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err.Error(), false
 	}
@@ -732,5 +760,5 @@ func (c *Core) rememberTool(note string, clear bool) (string, bool) {
 	}
 	defer f.Close()
 	fmt.Fprintf(f, "- %s (%s)\n", strings.ReplaceAll(note, "\n", " "), time.Now().Format("02/01/2006"))
-	return "Guardado en la memoria del proyecto.", true
+	return "Guardado en " + where + ".", true
 }

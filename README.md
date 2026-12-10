@@ -22,6 +22,12 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
   recuerda notas de cada proyecto y consulta una base de conocimiento local
   (RAG) que le explica cómo **crear sus propias herramientas** cuando le
   faltan. Guía: [guias/06-herramientas.md](guias/06-herramientas.md).
+- **La IA trabaja sola** (1.6.0): tareas programadas (cron, cada X tiempo,
+  a una hora o cuando cambian archivos), avisos al móvil (ntfy, Telegram,
+  Discord, Slack, correo), subagentes, plan de trabajo, navegador de verdad
+  (Chrome/Edge), correo (leer y enviar), secretos, documentos (PDF, Word,
+  Excel…), comprimidos, código, git y más. `infinito tareas` las deja
+  funcionando sin interfaz. Guía: [guias/07-automatizacion.md](guias/07-automatizacion.md).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>

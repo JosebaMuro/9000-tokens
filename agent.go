@@ -191,6 +191,7 @@ func cmdEnv(ws string) []string {
 			}
 		}
 	}
+	env = append(env, secretEnv()...)
 	return append(env, "INFINITO_PROJECT_DIR="+ws, "PAGER=cat", "GIT_PAGER=cat", "GIT_TERMINAL_PROMPT=0",
 		"DEBIAN_FRONTEND=noninteractive", "CI=1", "NO_COLOR=1", "TERM=dumb")
 }
@@ -670,6 +671,10 @@ func askDetail(name string, a map[string]any) string {
 	switch name {
 	case "run_command", "delete_path", "start_process":
 		return ""
+	case "run_code":
+		return short(argStr(a, "code"), 2500)
+	case "schedule_task":
+		return scheduleAskDetail(a)
 	case "create_tool":
 		return short(argStr(a, "description"), 300) + "\n\n" + short(argStr(a, "code"), 2500)
 	case "http_request":
@@ -702,6 +707,9 @@ func AskWhat(name string) string {
 		return "quiere enviar esta petición"
 	case "manage_tools":
 		return "quiere usar sus herramientas"
+	}
+	if w := autoAskWhat(name); w != "" {
+		return w
 	}
 	if findCustomTool(name) != nil {
 		return "quiere usar su herramienta " + name
@@ -745,12 +753,18 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 			return ev, "Falta el argumento obligatorio " + k
 		}
 	}
-	ws := c.Workspace()
+	ws := c.wsFor(ctx)
 	path := func(k string) (string, error) { return insideDir(ws, argStr(a, k)) }
 	if spec.Risky || (spec.RiskyFn != nil && spec.RiskyFn(a)) {
 		ask := ev
 		ask.Result = askDetail(name, a)
-		if !c.askPermission(ctx, ask, emit) {
+		if s := scopeOf(ctx); s != nil && s.headless && !s.auto {
+			ev.Phase, ev.Failed = "end", true
+			return ev, "Esta tarea se ejecuta sin nadie delante y no tiene permiso para acciones que lo piden (" + name + "). Hazlo de otra forma o explica en el resumen qué haría falta."
+		}
+		if s := scopeOf(ctx); s != nil && s.headless {
+			// Tarea programada con permiso: no hay nadie a quien preguntar.
+		} else if !c.askPermission(ctx, ask, emit) {
 			ev.Phase, ev.Failed = "end", true
 			if ctx.Err() != nil {
 				return ev, "Cancelado."
@@ -764,7 +778,11 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 	ok := true
 	switch name {
 	case "run_command":
-		out, ok = runCommand(ctx, ws, argStr(a, "command"), argInt(a, "timeout_seconds"))
+		if cmdText, err := expandSecrets(argStr(a, "command")); err != nil {
+			out, ok = err.Error(), false
+		} else {
+			out, ok = runCommand(ctx, ws, cmdText, argInt(a, "timeout_seconds"))
+		}
 	case "read_file":
 		p, err := path("path")
 		if err != nil {
@@ -853,9 +871,12 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 		} else {
 			out, ok = c.downloadTool(ctx, strings.TrimSpace(argStr(a, "url")), p)
 		}
+	case "delegate_task":
+		out, ok = c.delegateTool(ctx, a, ws, emit)
 	default:
 		out, ok = c.runExtraTool(ctx, name, a, ws)
 	}
+	out = redactSecrets(out)
 	if r := []rune(out); len(r) > toolOutMax+2000 {
 		out = string(r[:toolOutMax]) + "\n… (salida recortada)"
 	}
@@ -865,9 +886,9 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 
 // ---------- Instrucciones ----------
 
-func (c *Core) agentPrompt() string {
-	p := c.Project()
-	ws := c.Workspace()
+func (c *Core) agentPrompt() string { return c.agentPromptFor(c.Project(), c.Workspace()) }
+
+func (c *Core) agentPromptFor(p Project, ws string) string {
 	_, _, sh := shellCmd("")
 	osName := map[string]string{"windows": "Windows", "linux": "Linux", "darwin": "macOS", "android": "Android"}[runtime.GOOS]
 	if osName == "" {
@@ -892,12 +913,12 @@ func (c *Core) agentPrompt() string {
 ## Tu ordenador
 Tienes un ordenador propio para trabajar: %s %s, shell %s. Estás en el proyecto «%s» y tu carpeta de trabajo es %s (las rutas relativas parten de ahí; los archivos que crees se quedan en ella).%s
 Con tus herramientas puedes ejecutar comandos, crear, leer y editar archivos, buscar en internet y leer páginas web. Úsalas cuando ayuden a cumplir lo que te piden (no para charlar); trabaja paso a paso, comprueba lo que haces (ejecuta lo que escribas) y corrige los errores. Para datos actuales, busca en internet y cita las fuentes. Al terminar, explica brevemente qué has hecho y qué archivos has creado. Hoy es %s.`,
-		osName, runtime.GOARCH, sh, p.Name, ws, extra, time.Now().Format("02/01/2006")) + c.agentPromptMore()
+		osName, runtime.GOARCH, sh, p.Name, ws, extra, nowES()) + c.agentPromptMore(ws)
 }
 
 // agentPromptMore explica la base de conocimiento, las herramientas propias y
 // la memoria del proyecto.
-func (c *Core) agentPromptMore() string {
+func (c *Core) agentPromptMore(ws string) string {
 	var sb strings.Builder
 	sb.WriteString(`
 
@@ -913,8 +934,15 @@ Tienes una base de conocimiento local (knowledge_search) con guías para crear h
 		}
 		sb.WriteString(".")
 	}
-	if m := c.projectMemory(); m != "" {
+	sb.WriteString(automationPrompt())
+	if m := globalMemory(); m != "" {
+		sb.WriteString("\n\n## Memoria general (notas guardadas con remember scope=global)\n" + m)
+	}
+	if m := projectMemoryAt(ws); m != "" {
 		sb.WriteString("\n\n## Memoria de este proyecto (notas guardadas con remember)\n" + m)
+	}
+	if pl := planPrompt(ws); pl != "" {
+		sb.WriteString("\n\n## Plan en curso (herramienta plan)\n" + pl)
 	}
 	return sb.String()
 }

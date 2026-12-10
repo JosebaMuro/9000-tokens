@@ -395,6 +395,14 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
      <small id="sToolsDir"></small>
     </div>
     <div class="card">
+     <h3>Tareas programadas</h3>
+     <p>La IA las crea cuando le pides algo para más tarde o que se repita («cada mañana a las 8…», «cuando aparezca un archivo en…»). Funcionan mientras Infinito esté abierto, o siempre con <code>infinito tareas</code>.</p>
+     <div id="sTasks"></div>
+     <h3>Avisos recientes</h3>
+     <div id="sNotices"></div>
+     <small id="sChannels"></small>
+    </div>
+    <div class="card">
      <h3>Conexión</h3>
      <div class="field"><label for="sURL">URL de FreeLLMAPI</label><input class="input" id="sURL" inputmode="url" autocomplete="off"></div>
      <div class="field"><label for="sKey">Clave única de FreeLLMAPI</label><div class="pw"><input class="input" id="sKey" type="password" autocomplete="off"><button class="ib" id="sEye" type="button"><svg class="i"><use href="#i-eye"/></svg></button></div><small>Se rellena sola al arrancar FreeLLMAPI.</small></div>
@@ -538,7 +546,10 @@ function fileActs(f){
 }
 const TOOLICON={run_command:'i-term',web_search:'i-search',fetch_url:'i-web',download_file:'i-download',delete_path:'i-delete',list_files:'i-folder',read_file:'i-file',write_file:'i-edit',edit_file:'i-edit',
   search_files:'i-search',find_files:'i-search',copy_path:'i-copy',move_path:'i-folder',http_request:'i-link',system_info:'i-pc',start_process:'i-play',process_output:'i-term',stop_process:'i-stop',
-  generate_image:'i-image',text_to_speech:'i-voice',remember:'i-save',knowledge_search:'i-doc',knowledge_add:'i-doc',create_tool:'i-tune',manage_tools:'i-tune'};
+  generate_image:'i-image',text_to_speech:'i-voice',remember:'i-save',knowledge_search:'i-doc',knowledge_add:'i-doc',create_tool:'i-tune',manage_tools:'i-tune',
+  plan:'i-list',delegate_task:'i-pc',schedule_task:'i-refresh',manage_tasks:'i-refresh',notify:'i-send',secrets:'i-eye',send_email:'i-send',read_email:'i-doc',
+  browser:'i-web',scrape_page:'i-web',read_document:'i-doc',create_document:'i-doc',archive:'i-folder',run_code:'i-code',git:'i-code',clipboard:'i-copy',
+  wait_for:'i-refresh',generate_video:'i-movie',transcribe_audio:'i-voice',analyze_image:'i-image'};
 function stepHTML(name,title,result,failed,running){
   const ic=failed?'i-warn':(TOOLICON[name]||'i-code');
   const head=`<summary>${running?'<span class="spin"></span>':icon(ic)}<span class="t">${esc(title||name)}</span>${result?icon('i-expand'):''}</summary>`;
@@ -546,7 +557,8 @@ function stepHTML(name,title,result,failed,running){
 }
 function askHTML(ev){
   const what={run_command:'quiere ejecutar este comando',delete_path:'quiere borrar',start_process:'quiere dejar en marcha este programa',
-    create_tool:'quiere crear una herramienta nueva',http_request:'quiere enviar esta petición',manage_tools:'quiere usar sus herramientas'}[ev.name]||'quiere hacer esto';
+    create_tool:'quiere crear una herramienta nueva',http_request:'quiere enviar esta petición',manage_tools:'quiere usar sus herramientas',
+    schedule_task:'quiere programar una tarea que se hará sola',send_email:'quiere enviar este correo',run_code:'quiere ejecutar este código',git:'quiere usar git'}[ev.name]||'quiere hacer esto';
   return `<div class="ask"><b>La IA ${what}:</b><code>${esc(ev.title.replace(/^(Ejecutar|Borrar|Arrancar en segundo plano): /,''))}</code>${ev.result?`<pre>${esc(ev.result)}</pre>`:''}
     <div class="row"><button class="btn filled" data-approve="yes" data-id="${esc(ev.id)}">${icon('i-check')}Permitir</button>
     <button class="btn tonal" data-approve="always" data-id="${esc(ev.id)}">Permitir siempre</button>
@@ -854,7 +866,8 @@ async function loadState(){
   try{S.st=await api('state');renderState()}catch(e){S.st=null;renderState(e)}
 }
 function renderState(err){
-  const st=S.st;const dot=$('#hDot'),cd=$('#chatDot');let cls='',txt='',msg='Es el motor del chat: reparte tus preguntas entre proveedores de IA gratuitos.';
+  const st=S.st;
+  if(st&&st.notice){const k=st.notice.time+st.notice.title;if(S.noticeKey&&S.noticeKey!==k)snack('🔔 '+st.notice.title+': '+(st.notice.text||'').slice(0,160));S.noticeKey=k}const dot=$('#hDot'),cd=$('#chatDot');let cls='',txt='',msg='Es el motor del chat: reparte tus preguntas entre proveedores de IA gratuitos.';
   const acts=[];
   if(!st){cls='bad';txt='Infinito no responde';msg=err?err.message:''}
   else{
@@ -896,8 +909,28 @@ async function showLog(){
 /* ---------- Ajustes ---------- */
 async function loadSettings(){
   try{S.settings=await api('settings');fillSettings()}catch(e){fail(e)}
-  loadTools();
+  loadTools();loadTasks();
 }
+async function loadTasks(){
+  try{
+    const r=await api('tasks');
+    const when=t=>t.cron?'cron '+t.cron:t.every?'cada '+t.every:t.watch?'al cambiar '+t.watch:t.at?'el '+new Date(t.at).toLocaleString():'';
+    const st=t=>t.done?'hecha':t.paused?'en pausa':'activa';
+    $('#sTasks').innerHTML=r.tasks.length?r.tasks.map(t=>`<div class="trow">${icon('i-refresh')}<div><b>${esc(t.name)}</b> <small>${esc(st(t))} · ${esc(when(t))}${t.next_run&&!t.paused&&!t.done?' · próxima '+esc(new Date(t.next_run).toLocaleString()):''}${t.last_run?' · última: '+(t.last_ok?'bien':'falló'):''}</small>${t.last_result?`<small>${esc(t.last_result.slice(0,240))}</small>`:''}</div>
+      <button class="ib" title="Lanzar ya" data-task="run" data-id="${esc(t.id)}">${icon('i-play')}</button>
+      <button class="ib" title="${t.paused?'Reanudar':'Pausar'}" data-task="${t.paused?'resume':'pause'}" data-id="${esc(t.id)}">${icon(t.paused?'i-refresh':'i-stop')}</button>
+      <button class="ib" title="Borrar" data-task="delete" data-id="${esc(t.id)}">${icon('i-delete')}</button></div>`).join('')
+      :'<p><small>No hay ninguna. Pídele por ejemplo: «cada día a las 8 búscame las noticias de IA y mándame un resumen».</small></p>';
+    const ns=(r.notices||[]).slice(-5).reverse();
+    $('#sNotices').innerHTML=ns.length?ns.map(n=>`<div class="trow">${icon('i-send')}<div><b>${esc(n.title)}</b> <small>${esc(new Date(n.time).toLocaleString())}</small><small>${esc((n.text||'').slice(0,300))}</small></div></div>`).join(''):'<p><small>Sin avisos.</small></p>';
+    $('#sChannels').textContent='Avisos por: '+(r.channels||['local']).join(', ')+' (pide a la IA que configure Telegram, ntfy, Discord o correo).';
+  }catch(e){fail(e)}
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-task]');if(!t)return;
+  if(t.dataset.task==='delete'&&!t.classList.contains('sure')){t.classList.add('sure');snack('Pulsa otra vez para borrar la tarea');setTimeout(()=>t.classList.remove('sure'),4000);return}
+  try{await api('task',{what:t.dataset.task,id:t.dataset.id});snack({run:'Tarea lanzada',pause:'Tarea en pausa',resume:'Tarea reanudada',delete:'Tarea borrada'}[t.dataset.task]);loadTasks()}catch(err){fail(err)}
+});
 async function loadTools(){
   try{
     const r=await api('tools');
