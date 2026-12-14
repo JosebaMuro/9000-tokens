@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -250,6 +251,16 @@ func TestCustomStates(t *testing.T) {
 	sc, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "En la playa", Kind: "escena", Description: "mirando el mar al atardecer"}, AvatarCreateOpts{Format: "gif"})
 	if err != nil || sc.Motion != "escena" {
 		t.Fatalf("escena: %+v %v", sc, err)
+	}
+	si, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "Cumpleaños", Kind: "situacion", Action: "baila y sopla las velas de una tarta"}, AvatarCreateOpts{Format: "gif"})
+	if err != nil || si.Action != "baila y sopla las velas de una tarta" || si.Motion != "fiesta" {
+		t.Fatalf("situación con acción: %+v %v", si, err)
+	}
+	if p := customPrompt(*si); !strings.Contains(p, "sopla las velas") {
+		t.Fatalf("la acción no va en el prompt: %s", p)
+	}
+	if err := RemoveCustomState(a.ID, si.ID); err != nil {
+		t.Fatal(err)
 	}
 	if _, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "Muy alegre", Motion: "bailar"}, AvatarCreateOpts{Format: "gif"}); err == nil {
 		t.Fatal("movimiento desconocido aceptado")

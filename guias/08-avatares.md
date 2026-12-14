@@ -139,7 +139,8 @@ Fuentes: [Meta: Muse Realtime Avatar](https://alphasignal.ai/news/meta-s-muse-tu
 
 En el editor puedes añadir los tuyos: estados de ánimo, sentimientos,
 situaciones o escenas («Alegre», «Nostalgia», «En la playa»…), con una
-descripción y palabras clave. Se animan en local (o con una pose dibujada por
+descripción, la acción que debe representar (un prompt: «sopla las velas de
+una tarta») y palabras clave. Se animan en local (o con una pose dibujada por
 la IA si eliges «Crear con IA»). En el chat, si tu mensaje o la respuesta de
 la IA dicen alguna de sus palabras clave, el avatar lo reproduce al terminar.
 

@@ -22,14 +22,17 @@ import (
 )
 
 type CustomState struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Kind        string   `json:"kind"` // animo, sentimiento, situacion, escena
-	Description string   `json:"description,omitempty"`
-	Motion      string   `json:"motion"`             // clave de customMotions
-	Triggers    []string `json:"triggers,omitempty"` // palabras que lo activan en el chat
-	Clip        string   `json:"clip,omitempty"`
-	Pose        string   `json:"pose,omitempty"` // imagen dibujada por la IA (poses/<id>.png)
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"` // animo, sentimiento, situacion, escena
+	Description string `json:"description,omitempty"`
+	// Action: la acción que tiene que representar (prompt para la IA y para
+	// elegir el movimiento), p. ej. «saluda con la mano mientras sonríe».
+	Action   string   `json:"action,omitempty"`
+	Motion   string   `json:"motion"`             // clave de customMotions
+	Triggers []string `json:"triggers,omitempty"` // palabras que lo activan en el chat
+	Clip     string   `json:"clip,omitempty"`
+	Pose     string   `json:"pose,omitempty"` // imagen dibujada por la IA (poses/<id>.png)
 }
 
 // CustomStateSpec es lo que pide el usuario al crear o rehacer uno.
@@ -38,6 +41,7 @@ type CustomStateSpec struct {
 	Name        string
 	Kind        string
 	Description string
+	Action      string // al rehacer, "" = se queda la de antes
 	Motion      string // vacío o "auto" = elegido por la descripción
 	Triggers    []string
 }
@@ -166,14 +170,14 @@ var customMotions = map[string]customMotion{
 			disc(d, .72+.12*ph, .3-.2*ph, .012+.02*ph, 1-ph, color.RGBA{230, 230, 255, 255})
 		}
 	}}},
-	"fiesta": {"Fiesta (baila con confeti)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta"}, motion{seconds: 2, pose: func(t float64) pose {
+	"fiesta": {"Fiesta (baila con confeti)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta", "salt", "jump", "brind", "aplaud"}, motion{seconds: 2, pose: func(t float64) pose {
 		return pose{scale: 1.02, rot: .08 * math.Sin(2*math.Pi*t), dx: .03 * math.Sin(2*math.Pi*t), dy: -.03 * math.Abs(math.Sin(4*math.Pi*t)), alpha: 1}
 	}, overlay: motions["milestone_level_up"].overlay}},
 	"pensativo": {"Pensativo (mira de lado)", []string{"pens", "reflex", "think", "duda", "doubt", "curios", "pregunt", "misteri", "intrig"}, motion{seconds: 4, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: 1, rot: .04 + .015*s, dx: .015 * s, alpha: 1}
 	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) { bubbleDots(d, t, ac) }}},
-	"escena": {"Escena (cámara lenta, acercamiento)", []string{"escena", "scene", "paisaje", "playa", "bosque", "ciudad", "espacio", "viaje", "lluvia", "nieve", "mar"}, motion{seconds: 6, pose: func(t float64) pose {
+	"escena": {"Escena (cámara lenta, acercamiento)", []string{"escena", "scene", "paisaje", "playa", "bosque", "ciudad", "espacio", "viaje", "lluvia", "nieve", "mar", "camin", "pase", "walk", "mira", "observ", "contempl"}, motion{seconds: 6, pose: func(t float64) pose {
 		u := .5 - .5*math.Cos(2*math.Pi*t)
 		return pose{scale: 1 + .08*u, dx: .03*u - .015, dy: -.02 * u, alpha: 1}
 	}}},
@@ -214,13 +218,17 @@ func customPrompt(cs CustomState) string {
 	if what == "" {
 		what = cs.Name
 	}
+	act := ""
+	if a := strings.TrimSpace(cs.Action); a != "" {
+		act = " The character is doing this action, make it clearly visible: " + a + "."
+	}
 	switch cs.Kind {
 	case "escena":
-		return "Same character, same art style and colors, shown in this scene: " + what + ". Character clearly visible and centered, head and shoulders."
+		return "Same character, same art style and colors, shown in this scene: " + what + "." + act + " Character clearly visible and centered."
 	case "situacion":
-		return "Same character, same art style and colors, in this situation: " + what + ". Centered, head and shoulders, simple background."
+		return "Same character, same art style and colors, in this situation: " + what + "." + act + " Character centered, simple background."
 	default:
-		return "Same character, same art style and colors, clearly expressing this emotion: " + what + ". Expressive face, centered, head and shoulders, plain simple background."
+		return "Same character, same art style and colors, clearly expressing this emotion: " + what + "." + act + " Expressive face, centered, plain simple background."
 	}
 }
 
@@ -284,6 +292,9 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 	if sp.ID == "" || sp.Description != "" {
 		cs.Description = short(strings.TrimSpace(sp.Description), 400)
 	}
+	if sp.ID == "" || sp.Action != "" {
+		cs.Action = short(strings.TrimSpace(sp.Action), 600)
+	}
 	switch {
 	case sp.Motion != "" && sp.Motion != "auto":
 		if _, ok := customMotions[sp.Motion]; !ok {
@@ -291,7 +302,7 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 		}
 		cs.Motion = sp.Motion
 	case sp.Motion == "auto" || cs.Motion == "":
-		cs.Motion = guessMotion(cs.Kind, cs.Name+" "+cs.Description)
+		cs.Motion = guessMotion(cs.Kind, cs.Name+" "+cs.Description+" "+cs.Action)
 	}
 	if sp.Triggers != nil || sp.ID == "" {
 		cs.Triggers = cleanTriggers(sp.Triggers, cs.Name)

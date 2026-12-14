@@ -217,6 +217,7 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			Name        string   `json:"name"`
 			Kind        string   `json:"kind"`
 			Description string   `json:"description"`
+			Action      string   `json:"action"`
 			Motion      string   `json:"motion"`
 			Triggers    []string `json:"triggers"`
 		} `json:"custom"`
@@ -320,7 +321,7 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			}
 			cu := in.Custom
 			var notes []string
-			_, notes, err = c.GenerateCustomState(r.Context(), in.ID, CustomStateSpec{ID: cu.ID, Name: cu.Name, Kind: cu.Kind, Description: cu.Description, Motion: cu.Motion, Triggers: cu.Triggers}, AvatarCreateOpts{Format: in.Level, AI: in.Answer == "ia"})
+			_, notes, err = c.GenerateCustomState(r.Context(), in.ID, CustomStateSpec{ID: cu.ID, Name: cu.Name, Kind: cu.Kind, Description: cu.Description, Action: cu.Action, Motion: cu.Motion, Triggers: cu.Triggers}, AvatarCreateOpts{Format: in.Level, AI: in.Answer == "ia"})
 			if err == nil {
 				res := avatarsJSON(c)
 				if notes == nil {
