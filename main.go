@@ -18,13 +18,6 @@ import (
 
 var version = "1.10.0"
 
-// avatarVersion es la versión de Infinito Avatares. Regla de versiones
-// (Joseba, 14/12/2026): el número de cada release lo marca Infinito. Si en
-// una release cambia Infinito Avatares, su versión es la de la release con
-// una letra (1.11.0.a, luego 1.11.0.b…); si no cambia, conserva la suya y
-// en la release se adjunta una copia.
-var avatarVersion = "1.9.0"
-
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
 
@@ -120,11 +113,7 @@ func main() {
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":
-		if strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "avatares") {
-			fmt.Println("infinito-avatares", avatarVersion)
-		} else {
-			fmt.Println("infinito", version, "· avatares", avatarVersion)
-		}
+		fmt.Println("infinito", version)
 	case "help", "h":
 		fmt.Printf(usage, version)
 	default:
@@ -229,7 +218,7 @@ func runAvatarEditor(cfg *Config, open bool) {
 		fmt.Fprintln(os.Stderr, "No pude abrir el puerto del editor de avatares:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Infinito Avatares %s: editor de avatares en %s\n", avatarVersion, url)
+	fmt.Printf("Infinito %s: editor de avatares en %s\n", version, url)
 	if open {
 		if err := openURL(url); err != nil {
 			fmt.Println("Ábrelo en tu navegador:", url)

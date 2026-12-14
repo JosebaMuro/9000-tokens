@@ -44,9 +44,6 @@ android {
             // Otros puertos para poder usarla a la vez que la app principal.
             buildConfigField("int", "GUI_PORT", "8687")
             resValue("string", "app_name", "Infinito Avatares")
-            // Versión propia (main.go: avatarVersion): la de la release con
-            // una letra si cambió, o la anterior si no.
-            versionName = (project.findProperty("avatarVersion") as String?) ?: appVersion
         }
     }
 
