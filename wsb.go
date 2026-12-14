@@ -149,7 +149,6 @@ func wsbEnsure(ctx context.Context) error {
 	return errors.New("Windows Sandbox no arrancó en 4 minutos (¿está abierta otra copia? Solo puede haber una)")
 }
 
-
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // wsbSubmit deja un trabajo en la cola y devuelve su id.

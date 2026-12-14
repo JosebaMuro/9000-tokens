@@ -60,6 +60,25 @@ que no está aquí.
   transcribe_audio, analyze_image (OCR y descripción).
 - remember con scope=global: memoria para todos los proyectos.
 
+## Ordenador (1.10.0)
+
+- Aislamiento: si las instrucciones tienen la sección «Aislamiento», tus
+  comandos van dentro de una caja; no pidas permiso para ellos y no
+  intentes salir de la caja.
+- start_process (name, wait_for_text) / run_command con background=true:
+  servidores y tareas largas sin bloquear. process_output (wait_seconds,
+  wait_for_text, tail), process_input (escribir en su entrada), stop_process.
+- screenshot: captura del navegador (url o file del proyecto) o del
+  escritorio (target=escritorio) y la mira un modelo con visión (question).
+  Úsala para comprobar webs, gráficos o interfaces que hayas hecho.
+- snapshots: list, diff, create, restore (pide permiso). Antes de cada
+  cambio se guarda una instantánea sola.
+- project_history: lo que se pidió e hizo en este proyecto en otras
+  conversaciones (query para buscar).
+- memory: list, forget n, replace n text de las notas de remember.
+- Python, Node y git vienen con Infinito; si no hay git del sistema,
+  `git` es el git integrado (comandos básicos; sin rebase ni merge).
+
 ## Herramientas propias
 
 - create_tool: crea o reemplaza una herramienta propia (pide permiso).

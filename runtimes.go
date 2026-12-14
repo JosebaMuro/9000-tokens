@@ -99,7 +99,7 @@ func runtimeEnv() []string {
 			env = append(env, "GIT_EXEC_PATH="+filepath.Join(usr, "libexec", "git-core"),
 				"GIT_TEMPLATE_DIR="+filepath.Join(usr, "share", "git-core", "templates"),
 				"GIT_CONFIG_NOSYSTEM=1")
-			if cert := filepath.Join(usr, "etc", "tls", "cert.pem"); fileExists(cert) {
+			if cert := filepath.Join(usr, "etc", "tls", "cert.pem"); isFile(cert) {
 				env = append(env, "GIT_SSL_CAINFO="+cert)
 			}
 		}
@@ -111,7 +111,7 @@ func runtimeEnv() []string {
 	return env
 }
 
-func fileExists(p string) bool {
+func isFile(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
 }
@@ -140,7 +140,7 @@ func ensureGitShim() bool {
 		name, body = "git.cmd", "@\""+exe+"\" git %*\r\n"
 	} else {
 		sh := "/bin/sh"
-		if !fileExists(sh) {
+		if !isFile(sh) {
 			sh = "/system/bin/sh"
 		}
 		name, body = "git", "#!"+sh+"\nexec "+shQuote(exe)+" git \"$@\"\n"

@@ -1,5 +1,30 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
+
+- **Aislamiento (sandbox)**: los comandos de la IA se ejecutan en una caja
+  para que pueda instalar y romper cosas sin tocar tu sistema: bubblewrap o
+  un contenedor (podman/docker) en Linux, Debian con proot-distro en Termux,
+  Windows Sandbox en Windows 10/11 Pro y el aislamiento propio de la app en
+  Android. Dentro de la caja ya no pide permiso para ejecutar comandos.
+  Modos Automático (por defecto), Siempre y Nunca.
+- **Entornos listos**: Python 3.12 incluido (Linux, Windows y la app de
+  Android), git incluido en Windows (MinGit) y Android, y un **git
+  integrado** (`infinito git`) cuando el equipo no tiene ninguno.
+- **Ver la pantalla**: la IA hace capturas del navegador o del escritorio y
+  las mira con un modelo con visión para comprobar lo que ha hecho.
+- **Procesos en segundo plano**: servidores y tareas largas sin bloquear el
+  chat; esperar a un texto en su salida, escribirles por la entrada, ver y
+  parar los que están en marcha. Registro completo en el proyecto.
+- **Memoria e historial por proyecto**: la IA recuerda lo que pediste y lo
+  que hizo en cada proyecto y puede buscarlo; memoria editable.
+- **Instantáneas y deshacer**: antes de cada cambio se guarda el estado de
+  la carpeta; botón **Deshacer** en el chat y lista para volver a cualquier
+  punto.
+- Todo en **Proyectos → Ordenador de la IA** (GUI) y con `/aislamiento`,
+  `/entornos`, `/procesos`, `/instantaneas`, `/deshacer`, `/memoria` y
+  `/historial` (TUI). Guía: «El ordenador de la IA, a fondo».
+
 Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
 
 - **Nuevo APK `infinito-avatares-android-arm64.apk` («Infinito Avatares»)**:

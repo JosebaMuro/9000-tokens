@@ -146,7 +146,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos · /avatar"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos · /avatar · /deshacer · /instantaneas [volver ID] · /procesos [parar ID] · /memoria · /historial · /aislamiento [auto|si|no|preparar] · /entornos"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -388,6 +388,9 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 			lines = append(lines, n.Time.Format("15:04")+" "+n.Title+": "+short(strings.ReplaceAll(n.Text, "\n", " "), 160))
 		}
 		m.setFlash(strings.Join(lines, "\n"))
+	case "/deshacer", "/undo", "/instantaneas", "/instantáneas", "/snapshots", "/procesos", "/processes",
+		"/memoria", "/memory", "/historial", "/history", "/aislamiento", "/sandbox", "/entornos", "/runtimes":
+		m.setFlash(m.core.computerCommand(strings.ToLower(f[0]), rest))
 	case "/herramientas", "/tools":
 		f := strings.Fields(rest)
 		if len(f) == 2 && (f[0] == "borrar" || f[0] == "delete") {

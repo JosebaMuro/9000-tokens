@@ -342,7 +342,30 @@ func TestRuntimesAndShim(t *testing.T) {
 			found = true
 		}
 	}
-	if !found || !fileExists(filepath.Join(shimDir(), "git")) {
+	if !found || !isFile(filepath.Join(shimDir(), "git")) {
 		t.Fatalf("sin lanzador de git: %v", runtimeBinDirs())
+	}
+}
+
+func TestTUIComputerCommands(t *testing.T) {
+	_, core := agentCore(t)
+	os.WriteFile(filepath.Join(core.Workspace(), "x.txt"), []byte("1"), 0o644)
+	if out := core.computerCommand("/instantaneas", "guardar a mano"); !strings.Contains(out, "Instantánea guardada") {
+		t.Fatal(out)
+	}
+	if out := core.computerCommand("/instantaneas", ""); !strings.Contains(out, "a mano") {
+		t.Fatal(out)
+	}
+	if out := core.computerCommand("/memoria", "usar tabuladores"); !strings.Contains(out, "Guardado") {
+		t.Fatal(out)
+	}
+	if out := core.computerCommand("/entornos", ""); !strings.Contains(out, "Python") {
+		t.Fatal(out)
+	}
+	if out := core.computerCommand("/aislamiento", "no"); !strings.Contains(out, "guardado") {
+		t.Fatal(out)
+	}
+	if out := core.computerCommand("/aislamiento", ""); !strings.Contains(out, "sin aislar") {
+		t.Fatal(out)
 	}
 }

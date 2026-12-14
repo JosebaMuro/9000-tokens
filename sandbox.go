@@ -56,15 +56,15 @@ type SandboxOption struct {
 
 // SandboxStatus es lo que ven las interfaces.
 type SandboxStatus struct {
-	Mode     string          `json:"mode"` // "", "si", "no"
-	Kind     string          `json:"kind"` // la que se usa ahora ("" = ninguna)
-	Name     string          `json:"name"`
-	Active   bool            `json:"active"`
-	Ask      bool            `json:"ask"`     // pedir permiso aunque esté aislado
-	Network  bool            `json:"network"` // la caja tiene internet
-	Note     string          `json:"note"`
-	Options  []SandboxOption `json:"options"`
-	Preparing bool           `json:"preparing"`
+	Mode      string          `json:"mode"` // "", "si", "no"
+	Kind      string          `json:"kind"` // la que se usa ahora ("" = ninguna)
+	Name      string          `json:"name"`
+	Active    bool            `json:"active"`
+	Ask       bool            `json:"ask"`     // pedir permiso aunque esté aislado
+	Network   bool            `json:"network"` // la caja tiene internet
+	Note      string          `json:"note"`
+	Options   []SandboxOption `json:"options"`
+	Preparing bool            `json:"preparing"`
 }
 
 var sbNames = map[string]string{
@@ -85,7 +85,9 @@ var sbProbe struct {
 	opts []SandboxOption
 }
 
-func isAndroidApp() bool { return isTermuxRuntime() && !isTermux() || runtime.GOOS == "android" && !isTermux() }
+func isAndroidApp() bool {
+	return isTermuxRuntime() && !isTermux() || runtime.GOOS == "android" && !isTermux()
+}
 
 func sandboxOptions() []SandboxOption {
 	sbProbe.Lock()

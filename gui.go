@@ -64,6 +64,7 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/", g.index)
 	mux.HandleFunc("/app/files/", g.auth(g.serveFile))
 	mux.HandleFunc("/app/ws/", g.auth(g.serveWS))
+	mux.HandleFunc("/app/api/computer", g.auth(g.computerAPI))
 	mux.HandleFunc("/app/api/", g.auth(g.api))
 	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))
 	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))

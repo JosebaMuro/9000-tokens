@@ -38,6 +38,12 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
   cada estado, y un segundo APK, **Infinito Avatares**, con el mismo motor
   y FreeLLMAPI dentro, solo para crear y editar avatares
   (`infinito avatares` en el PC).
+- **Ordenador de la IA mejorado** (1.10.0): sus comandos van en una caja
+  aislada (bubblewrap o contenedor en Linux, proot en Termux, Windows
+  Sandbox), Python y git incluidos, capturas de pantalla que mira con un
+  modelo con visión, procesos en segundo plano, memoria e historial por
+  proyecto, e instantáneas con botón **Deshacer**. Guía:
+  [guias/09-ordenador-avanzado.md](guias/09-ordenador-avanzado.md).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>
