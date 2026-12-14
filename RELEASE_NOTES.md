@@ -27,6 +27,9 @@ Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 - Todo en **Proyectos → Ordenador de la IA** (GUI) y con `/aislamiento`,
   `/entornos`, `/procesos`, `/instantaneas`, `/deshacer`, `/memoria` y
   `/historial` (TUI). Guía: «El ordenador de la IA, a fondo».
+- **Versiones**: Infinito **1.10.0**. Infinito Avatares no cambia en esta
+  release: se adjunta una copia de la **1.9.0.a** (binarios, APK y su
+  documentación).
 
 Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
 
