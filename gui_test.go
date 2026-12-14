@@ -15,6 +15,8 @@ func testCore(t *testing.T) (*Config, *Core) {
 	t.Setenv("INFINITO_DATA", filepath.Join(d, "d"))
 	t.Setenv("INFINITO_FILES", filepath.Join(d, "f"))
 	cfg, _ := loadConfig()
+	// Sin caja: las pruebas de permisos esperan que los comandos pregunten.
+	cfg.Sandbox = sbOff
 	return cfg, NewCore(cfg, NewAppManager(cfg))
 }
 

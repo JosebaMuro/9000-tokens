@@ -726,6 +726,11 @@ func runCodeTool(ctx context.Context, ws string, a map[string]any) (string, bool
 	case "python", "py", "python3":
 		ext = ".py"
 		p := lookTool("python3", "python", "py")
+		if p == "" || isTermuxRuntime() && !isTermux() {
+			if b := bundledPython(); b != "" {
+				p = b
+			}
+		}
 		if p == "" {
 			return "No hay Python. " + installHint("python"), false
 		}
@@ -837,9 +842,19 @@ func gitTool(ctx context.Context, ws string, a map[string]any) (string, bool) {
 		}
 		args = append(args, s)
 	}
+	var pre []string
 	g := lookTool("git")
+	if g == "" || isTermuxRuntime() && !isTermux() {
+		g = bundledGit()
+	}
 	if g == "" {
-		return "No hay git. " + installHint("git"), false
+		// Sin git en el equipo: el integrado (go-git) en un proceso aparte.
+		exe, err := os.Executable()
+		if err != nil {
+			return "No hay git. " + installHint("git"), false
+		}
+		g = exe
+		pre = []string{"git"}
 	}
 	dir := ws
 	if d := argStr(a, "dir"); d != "" {
@@ -850,7 +865,7 @@ func gitTool(ctx context.Context, ws string, a map[string]any) (string, bool) {
 	}
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, g, append([]string{"-c", "color.ui=false", "-c", "core.pager=cat"}, args...)...)
+	cmd := exec.CommandContext(cctx, g, append(append(pre, "-c", "color.ui=false", "-c", "core.pager=cat"), args...)...)
 	cmd.Dir = dir
 	cmd.Env = cmdEnv(ws)
 	out := &limitedBuf{max: toolOutMax}

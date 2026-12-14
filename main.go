@@ -16,7 +16,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.9.0"
+var version = "1.10.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -108,6 +108,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "git":
+		os.Exit(runGitLite(args[1:], os.Stdout, os.Stderr))
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":

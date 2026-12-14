@@ -219,6 +219,9 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 .ask{border:2px solid var(--primary);background:var(--primary-c);color:var(--on-primary-c);border-radius:16px;padding:12px 16px;margin:6px 0;max-width:min(100%,760px)}
 .ask b{display:block;margin-bottom:4px}
 .ask pre{margin:0 0 10px;padding:8px 10px;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--surface);color:var(--on-surface);border-radius:8px}
+.cpsec{border-top:1px solid var(--outline-v);padding-top:12px;margin-top:12px}.cpsec h4{margin:0 0 8px;font-size:15px;font-weight:500}
+.cpsec .row{margin-top:8px;flex-wrap:wrap}.sbopt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.sbopt input{margin-top:4px}.sbopt small{display:block;opacity:.75}
+.hist small{display:inline}
 .trow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--outline-v)}
 .trow:first-of-type{border-top:0}
 .trow div{flex:1;min-width:0}.trow small{display:block;opacity:.75;word-break:break-word}
@@ -363,6 +366,33 @@ body.editor .noeditor{display:none!important}
      <div class="row"><button class="btn filled" id="projNew"><svg class="i"><use href="#i-add"/></svg>Nuevo proyecto</button></div>
     </div>
     <div id="projList"></div>
+    <div class="card" id="pcCard">
+     <h3>Ordenador de la IA · <span id="pcProj"></span></h3>
+     <div class="cpsec"><h4>Aislamiento</h4>
+      <div class="state"><span class="dot" id="sbDot"></span><span id="sbState">Comprobando…</span></div>
+      <small id="sbNote"></small>
+      <div class="seg" id="sbMode" style="margin-top:10px"><button data-v="">Automático</button><button data-v="si">Siempre</button><button data-v="no">Nunca</button></div>
+      <div id="sbOpts"></div>
+      <div class="switchrow"><div>Pedir permiso aunque esté aislado<small>Si lo apagas, dentro de la caja ejecuta comandos sin preguntarte.</small></div><label class="sw"><input type="checkbox" id="sbAsk"><span></span></label></div>
+      <div class="switchrow"><div>Internet dentro de la caja<small>Para instalar paquetes. Buscar en internet funciona igual sin ella.</small></div><label class="sw"><input type="checkbox" id="sbNet"><span></span></label></div>
+      <div class="row"><button class="btn tonal" id="sbPrepare"><svg class="i"><use href="#i-download"/></svg>Preparar</button></div>
+      <small id="sbPrep"></small>
+     </div>
+     <div class="cpsec"><h4>Entornos listos</h4><div id="rtList"></div></div>
+     <div class="cpsec"><h4>Procesos en segundo plano</h4><div id="procList"></div></div>
+     <div class="cpsec"><h4>Instantáneas</h4>
+      <div class="switchrow"><div>Guardar la carpeta antes de cada cambio<small>Para poder deshacer lo que haga la IA (no incluye node_modules, .git ni archivos de más de 50 MB).</small></div><label class="sw"><input type="checkbox" id="snapOn"><span></span></label></div>
+      <div class="row"><button class="btn filled" id="snapUndo"><svg class="i"><use href="#i-refresh"/></svg>Deshacer lo último de la IA</button><button class="btn tonal" id="snapNow"><svg class="i"><use href="#i-save"/></svg>Guardar ahora</button></div>
+      <div id="snapList"></div>
+     </div>
+     <div class="cpsec"><h4>Memoria del proyecto</h4>
+      <textarea class="input" id="memText" rows="4" placeholder="La IA guarda aquí lo que debe recordar de este proyecto. Puedes editarlo."></textarea>
+      <div class="row"><button class="btn tonal" id="memSave"><svg class="i"><use href="#i-check"/></svg>Guardar memoria</button></div>
+     </div>
+     <div class="cpsec"><h4>Historial</h4><div id="histList"></div>
+      <div class="row"><button class="btn text" id="histClear">Borrar historial</button></div>
+     </div>
+    </div>
     <h3 style="margin:20px 4px 4px;font-weight:500;font-size:16px">Carpeta de trabajo · <span id="wsProj"></span></h3>
     <div class="kv" id="wsRoot" style="margin:0 4px"></div>
     <div class="crumbs" id="wsCrumbs"></div>
@@ -431,6 +461,8 @@ body.editor .noeditor{display:none!important}
      <h3>Modo de la app</h3>
      <p>Puedes pasar a la versión de terminal cuando quieras. La conversación es la misma.</p>
      <button class="btn tonal" id="toTui"><svg class="i"><use href="#i-term"/></svg>Cambiar a terminal (TUI)</button>
+     <div id="bgRow" style="display:none;margin-top:12px"><b>Ejecutar en segundo plano</b><small id="bgState" style="display:block"></small>
+      <button class="btn filled" id="bgAsk" style="margin-top:8px"><svg class="i"><use href="#i-check"/></svg>Permitir en segundo plano</button></div>
     </div>
     <div class="card">
      <div class="field"><label>Al abrir Infinito</label>
@@ -651,6 +683,13 @@ function renderChat(){
        <button class="sug" data-mode-sug="audio" data-sug="Hola, soy Infinito. Puedo leer en voz alta lo que escribas.">${icon('i-voice')}<span>Convertir un texto en voz</span></button>
       </div></div>`;
   }
+  // Botón «Deshacer» en la última respuesta si la IA cambió archivos.
+  const MUT=['run_command','write_file','edit_file','delete_path','copy_path','move_path','download_file','run_code','git','archive','create_document','generate_image','text_to_speech','generate_video','start_process'];
+  let lastU=-1;h.forEach((m,i)=>{if(m.role==='user')lastU=i});
+  let undoAt=-1;
+  if(lastU>=0&&!S.streaming&&h.slice(lastU).some(m=>m.kind==='tool'&&MUT.includes(m.tool))){
+    for(let i=h.length-1;i>lastU;i--){if(h[i].role==='assistant'&&h[i].content&&h[i].kind!=='tool'&&h[i].kind!=='error'){undoAt=i;break}}
+  }
   h.forEach((m,i)=>{
     if(m.role==='user'){html+=userHTML(m.content);return}
     if(m.kind==='tool'){html+=`<div class="msg bot">${stepHTML(m.tool,m.title,m.content,m.failed)}</div>`;return}
@@ -661,7 +700,7 @@ function renderChat(){
         <div class="meta">${esc(m.via||'')}${m.files.map(fileActs).join('')}</div></div>`;return}
     html+=`<div class="msg bot"><div class="bubble">${md(m.content)}</div><div class="meta">${botMini()}${esc(m.via||'')}
       <button class="ib" title="Copiar" data-copymsg="${i}">${icon('i-copy')}</button>
-      <button class="ib" title="Guardar como archivo" data-savemsg="${i}">${icon('i-save')}</button></div></div>`;
+      <button class="ib" title="Guardar como archivo" data-savemsg="${i}">${icon('i-save')}</button>${i===undoAt?`<button class="ib" title="Deshacer los cambios de la IA en la carpeta" data-undo="1">${icon('i-refresh')}</button>`:''}</div></div>`;
   });
   if(S.streaming){
     html+=userHTML(S.streaming);
@@ -874,7 +913,48 @@ if(AND)$('#openFolder').classList.add('hide');
 /* ---------- Proyectos ---------- */
 async function loadProjects(){
   try{S.projects=(await api('projects')).projects;renderProjects();loadWS(S.wsPath)}catch(e){fail(e)}
+  loadComputer();
 }
+/* ---------- Ordenador de la IA ---------- */
+let pcTimer=null;
+function renderComputer(r){
+  S.pc=r;const sb=r.sandbox;
+  $('#pcProj').textContent=r.project;
+  $('#sbDot').className='dot'+(sb.active?' ok':'');
+  $('#sbState').textContent=sb.active?'Activo: '+sb.name:'Sin aislar';
+  $('#sbNote').textContent=sb.note||'';
+  $$('#sbMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===(sb.mode||'')));
+  $('#sbOpts').innerHTML=(sb.options||[]).map(o=>`<label class="sbopt"><input type="radio" name="sbkind" value="${esc(o.kind)}" ${o.kind===sb.kind?'checked':''} ${o.available?'':'disabled'}><div><b>${esc(o.name)}</b>${o.ready?' · lista':o.available?' · hay que prepararla':' · no disponible'}<small>${esc(o.detail)}</small></div></label>`).join('')||'<p><small>No hay ninguna forma de aislar en este sistema.</small></p>';
+  $('#sbAsk').checked=!!sb.ask;$('#sbNet').checked=sb.network!==false;
+  $('#sbPrepare').disabled=sb.preparing;
+  $('#sbPrep').textContent=sb.preparing?'Preparando… (puede tardar unos minutos)':(r.prepare_err?'No se pudo preparar: '+r.prepare_err:(r.prepare_msg||''));
+  $('#rtList').innerHTML=(r.runtimes||[]).map(x=>`<div class="trow">${icon('i-code')}<div><b>${esc(x.name)}</b> <small>${x.path?esc(x.path)+(x.bundled?' · incluido con Infinito':' · del sistema'):'no disponible'}</small></div></div>`).join('');
+  $('#procList').innerHTML=r.processes.length?r.processes.map(p=>`<div class="trow">${icon(p.running?'i-play':'i-check')}<div><b>${esc(p.name||p.id)}</b> <small>${esc(p.state)} · ${esc(p.project)}${p.box?' · caja '+esc(p.box):''}</small><small>${esc(p.command.slice(0,200))}</small><small>${esc((p.log||'').trim().split('\n').slice(-3).join(' ⏎ ').slice(-240))}</small></div><button class="ib" title="${p.running?'Parar':'Quitar'}" data-pstop="${esc(p.id)}">${icon(p.running?'i-stop':'i-close')}</button></div>`).join(''):'<p><small>Ninguno. La IA los usa para servidores y tareas largas.</small></p>';
+  $('#snapOn').checked=r.snapshots_on;
+  $('#snapList').innerHTML=r.snapshots.length?r.snapshots.map(x=>`<div class="trow">${icon(x.auto?'i-save':'i-check')}<div><b>${esc(new Date(x.time).toLocaleString())}</b> <small>${esc(x.label)} · ${x.count} archivos · ${size(x.bytes)}</small></div><button class="ib" title="Volver a este estado" data-snaprest="${esc(x.id)}">${icon('i-refresh')}</button></div>`).join(''):'<p><small>Todavía no hay instantáneas en este proyecto.</small></p>';
+  if(document.activeElement!==$('#memText'))$('#memText').value=r.memory||'';
+  const kind={pedido:'Pedido',respuesta:'Respuesta',herramienta:'',tarea:'Tarea'};
+  $('#histList').innerHTML=r.history.length?r.history.map(h=>`<div class="trow hist">${icon(h.failed?'i-warn':h.kind==='pedido'?'i-chat':'i-pc')}<div><small>${esc(new Date(h.time).toLocaleString())}</small> ${kind[h.kind]?'<b>'+kind[h.kind]+':</b> ':''}${esc(h.title)}</div></div>`).join(''):'<p><small>Vacío. Aquí queda lo que la IA hace en este proyecto.</small></p>';
+  clearTimeout(pcTimer);
+  if(S.page==='projects'&&(sb.preparing||r.processes.some(p=>p.running)))pcTimer=setTimeout(loadComputer,3000);
+}
+async function loadComputer(){try{renderComputer(await api('computer'))}catch(e){fail(e)}}
+async function pcAct(body,okMsg){try{const r=await api('computer',body);renderComputer(r);snack(okMsg||r.message||'Hecho')}catch(e){fail(e)}}
+function sbSave(){const k=document.querySelector('input[name=sbkind]:checked');
+  pcAct({what:'sandbox',mode:($('#sbMode button.on')||{dataset:{v:''}}).dataset.v,kind:k?k.value:'',ask:$('#sbAsk').checked,network:$('#sbNet').checked})}
+$('#sbMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#sbMode button').forEach(x=>x.classList.toggle('on',x===b));sbSave()};
+$('#sbOpts').onchange=sbSave;$('#sbAsk').onchange=sbSave;$('#sbNet').onchange=sbSave;
+$('#sbPrepare').onclick=()=>pcAct({what:'prepare'}).then(()=>setTimeout(loadComputer,2000));
+$('#snapOn').onchange=()=>pcAct({what:'snapshots_on',snapshots:$('#snapOn').checked});
+$('#snapUndo').onclick=()=>confirmDlg('¿Deshacer lo último de la IA?','La carpeta del proyecto vuelve a como estaba antes de su último mensaje con cambios. El estado actual se guarda antes, así que también se puede deshacer.','Deshacer',()=>pcAct({what:'undo'}));
+$('#snapNow').onclick=()=>pcAct({what:'snapshot',text:'guardada a mano'});
+$('#memSave').onclick=()=>pcAct({what:'memory',text:$('#memText').value},'Memoria guardada');
+$('#histClear').onclick=()=>confirmDlg('¿Borrar el historial?','La IA dejará de ver lo que hizo antes en este proyecto (la memoria se conserva).','Borrar',()=>pcAct({what:'clear_history'}));
+document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-pstop]');if(p){pcAct({what:'stop_proc',id:p.dataset.pstop});return}
+  const s=e.target.closest('[data-snaprest]');if(s){confirmDlg('¿Volver a este estado?','La carpeta del proyecto queda como en esa instantánea. El estado actual se guarda antes.','Volver',()=>pcAct({what:'restore',id:s.dataset.snaprest}));return}
+  const u=e.target.closest('[data-undo]');if(u){confirmDlg('¿Deshacer los cambios de la IA?','La carpeta del proyecto vuelve a como estaba antes de este mensaje. El estado actual se guarda antes.','Deshacer',async()=>{try{const r=await api('computer',{what:'undo'});snack(r.message);loadHistory()}catch(err){fail(err)}});return}
+});
 function projRow(p,sheet){
   const sub=p.messages+(p.messages===1?' mensaje':' mensajes')+' · '+p.workspace;
   const acts=sheet?'':`<button class="ib" title="Renombrar" data-prename="${esc(p.id)}">${icon('i-edit')}</button>`+(p.id==='general'?'':`<button class="ib" title="Borrar" data-pdel="${esc(p.id)}">${icon('i-delete')}</button>`);
@@ -1042,6 +1122,12 @@ $('#sSave').onclick=async()=>{
   try{S.settings=await api('settings',{settings:set});fillSettings();snack('Ajustes guardados');if(AND&&AND.setStartMode)AND.setStartMode(set.start_mode);loadState()}catch(e){fail(e)}
 };
 if(AND&&AND.switchMode){$('#sAndroid').style.display='';$('#toTui').onclick=()=>AND.switchMode('tui')}
+/* Permiso para seguir funcionando en segundo plano (Android) */
+function bgRefresh(){if(!(AND&&AND.backgroundAllowed))return;const ok=AND.backgroundAllowed()==='si';
+  $('#bgRow').style.display='';$('#bgState').textContent=ok?'Permitido: la IA sigue trabajando con la app cerrada o la pantalla apagada.':'Sin permiso: Android puede cortar a la IA, sus procesos y las tareas programadas al salir de la app.';
+  $('#bgAsk').style.display=ok?'none':''}
+if(AND&&AND.requestBackground){$('#bgAsk').onclick=()=>{AND.requestBackground();setTimeout(bgRefresh,4000)};bgRefresh();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)bgRefresh()})}
 
 /* ---------- Avatares animados (formato Muse) ---------- */
 const lstore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};

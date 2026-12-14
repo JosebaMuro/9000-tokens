@@ -54,6 +54,7 @@ type storedMsg struct {
 
 func NewCore(cfg *Config, apps *AppManager) *Core {
 	c := &Core{cfg: cfg, apps: apps}
+	activeCfg.Store(cfg)
 	c.loadHistory()
 	return c
 }

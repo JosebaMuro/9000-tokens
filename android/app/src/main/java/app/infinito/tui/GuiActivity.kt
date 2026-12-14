@@ -248,6 +248,16 @@ class GuiActivity : Activity(), ServiceConnection {
             main.post { Modes.remember(this@GuiActivity, if (mode == "gui" || mode == "tui") mode else "") }
         }
 
+        /** "si" si Android deja a Infinito seguir en segundo plano sin límites. */
+        @JavascriptInterface
+        fun backgroundAllowed(): String = if (Background.allowed(this@GuiActivity)) "si" else "no"
+
+        /** Abre el aviso de Android para quitar la optimización de batería. */
+        @JavascriptInterface
+        fun requestBackground() {
+            main.post { Background.request(this@GuiActivity) }
+        }
+
         @JavascriptInterface
         fun saveFile(name: String) {
             val s = service ?: return

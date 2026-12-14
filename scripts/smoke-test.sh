@@ -12,6 +12,14 @@ export INFINITO_GUI_TOKEN=prueba
 rm -rf "$INFINITO_DATA" "$INFINITO_HOME"
 "$BIN" version
 "$BIN" install
+# Entornos incluidos (1.10.0): Python en Linux y Windows, git en Windows,
+# y el git integrado en todos.
+PYB="$INFINITO_DATA/runtime/python/bin/python3"; [ -x "$PYB" ] || PYB="$INFINITO_DATA/runtime/python/python.exe"
+"$PYB" -c "import ssl, sqlite3, json; print('python incluido OK')" || { echo "FALLO: Python incluido"; exit 1; }
+if [ -e "$INFINITO_DATA/runtime/git/cmd/git.exe" ]; then
+  "$INFINITO_DATA/runtime/git/cmd/git.exe" --version || { echo "FALLO: MinGit"; exit 1; }
+fi
+"$BIN" git version
 "$BIN" gui --no-open > "${RUNNER_TEMP:-/tmp}/gui.log" 2>&1 &
 PID=$!
 ok=0

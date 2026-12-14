@@ -14,9 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -73,15 +71,20 @@ var moreTools = []toolSpec{
 		Desc:   "Dice qué sistema tienes: sistema operativo, arquitectura, shell, carpetas, espacio libre y qué programas hay instalados (python, node, git, pip, npm, etc.). Úsala antes de instalar cosas o de crear una herramienta.",
 		Params: map[string]any{}},
 	{Name: "start_process", Risky: true,
-		Desc: "Arranca un programa en segundo plano que sigue funcionando (un servidor web, un vigilante de archivos…) y devuelve su identificador y lo primero que escribe. Luego usa process_output para ver su salida y stop_process para pararlo.",
+		Desc: "Arranca un programa en segundo plano que sigue funcionando (un servidor web, un vigilante de archivos, una compilación larga…) y devuelve su identificador y lo primero que escribe. Así no te quedas esperando: sigue trabajando y mira su salida con process_output, mándale texto con process_input y páralo con stop_process. Con wait_for_text espera a que aparezca un texto (por ejemplo «listening on»).",
 		Params: map[string]any{
-			"command":      str("El comando completo."),
-			"wait_seconds": num("Segundos que esperar antes de devolver la primera salida (por defecto 3, máximo 30)."),
+			"command":       str("El comando completo."),
+			"name":          str("Nombre corto para reconocerlo (por ejemplo «servidor web»)."),
+			"wait_seconds":  num("Segundos que esperar antes de devolver la primera salida (por defecto 3, o 60 con wait_for_text; máximo 300)."),
+			"wait_for_text": str("Esperar hasta que la salida contenga este texto (o hasta wait_seconds)."),
 		}, Req: []string{"command"}},
 	{Name: "process_output",
-		Desc: "Muestra la salida reciente de un proceso en segundo plano y si sigue vivo. Sin id, lista los procesos.",
+		Desc: "Muestra la salida reciente de un proceso en segundo plano y si sigue vivo. Puede esperar a que termine o a que aparezca un texto. Sin id, lista los procesos.",
 		Params: map[string]any{
-			"id": str("Identificador que dio start_process (vacío = listar todos)."),
+			"id":            str("Identificador que dio start_process (vacío = listar todos)."),
+			"wait_seconds":  num("Esperar hasta este número de segundos a que termine o aparezca wait_for_text."),
+			"wait_for_text": str("Texto que esperar en la salida."),
+			"tail":          num("Mostrar solo las últimas N líneas."),
 		}},
 	{Name: "stop_process",
 		Desc: "Para un proceso en segundo plano.",
@@ -136,6 +139,33 @@ func extraTitle(name string, a map[string]any) string {
 		return "Ver los procesos"
 	case "stop_process":
 		return "Parar el proceso " + argStr(a, "id")
+	case "process_input":
+		return "Escribir en el proceso " + argStr(a, "id") + ": " + short(argStr(a, "text"), 120)
+	case "snapshots":
+		switch argStr(a, "action") {
+		case "restore":
+			return "Volver a la instantánea " + argStr(a, "id")
+		case "create":
+			return "Guardar una instantánea"
+		case "diff":
+			return "Ver qué ha cambiado"
+		}
+		return "Ver las instantáneas"
+	case "project_history":
+		if q := argStr(a, "query"); q != "" {
+			return "Buscar en el historial: " + q
+		}
+		return "Ver el historial del proyecto"
+	case "memory":
+		return "Memoria: " + argStr(a, "action")
+	case "screenshot":
+		t := "Mirar la pantalla"
+		if f := firstNonEmpty(argStr(a, "file"), argStr(a, "url")); f != "" {
+			t += ": " + f
+		} else if strings.HasPrefix(strings.ToLower(argStr(a, "target")), "e") {
+			t += " (escritorio)"
+		}
+		return t
 	case "generate_image":
 		return "Crear imagen: " + short(argStr(a, "prompt"), 120)
 	case "text_to_speech":
@@ -232,9 +262,23 @@ func (c *Core) runExtraTool(ctx context.Context, name string, a map[string]any, 
 		if err != nil {
 			return err.Error(), false
 		}
-		return startProcess(ws, cmdText, argInt(a, "wait_seconds"))
+		return startProcessOpts(ctx, ws, cmdText, argStr(a, "name"), argInt(a, "wait_seconds"), argStr(a, "wait_for_text"))
 	case "process_output":
-		return processOutput(argStr(a, "id"))
+		return processOutputOpts(ctx, argStr(a, "id"), argInt(a, "wait_seconds"), argStr(a, "wait_for_text"), argInt(a, "tail"))
+	case "process_input":
+		enter := true
+		if v, ok := a["enter"].(bool); ok {
+			enter = v
+		}
+		return processInput(argStr(a, "id"), argStr(a, "text"), enter)
+	case "snapshots":
+		return c.snapshotsTool(ctx, ws, a)
+	case "project_history":
+		return projectHistoryTool(ws, a)
+	case "memory":
+		return memoryTool(ws, a)
+	case "screenshot":
+		return c.screenshotTool(ctx, ws, a)
 	case "stop_process":
 		return stopProcess(argStr(a, "id"))
 	case "generate_image", "text_to_speech", "generate_video":
@@ -579,142 +623,6 @@ func (c *Core) systemInfo(ws string) string {
 		}
 	}
 	return sb.String()
-}
-
-// ---------- Procesos en segundo plano ----------
-
-type bgProc struct {
-	id      string
-	command string
-	cmd     *exec.Cmd
-	out     *limitedBuf
-	started time.Time
-	done    chan struct{}
-	code    int
-}
-
-var bgProcs = struct {
-	sync.Mutex
-	m map[string]*bgProc
-	n int
-}{m: map[string]*bgProc{}}
-
-func startProcess(ws, command string, wait int) (string, bool) {
-	if strings.TrimSpace(command) == "" {
-		return "Falta el comando.", false
-	}
-	if wait <= 0 {
-		wait = 3
-	}
-	wait = min(wait, 30)
-	prog, args, _ := shellCmd(command)
-	cmd := exec.Command(prog, args...)
-	cmd.Dir = ws
-	cmd.Env = cmdEnv(ws)
-	out := &limitedBuf{max: 64000}
-	cmd.Stdout, cmd.Stderr = out, out
-	procGroup(cmd)
-	if err := cmd.Start(); err != nil {
-		return "No se pudo arrancar: " + err.Error(), false
-	}
-	bgProcs.Lock()
-	bgProcs.n++
-	p := &bgProc{id: fmt.Sprintf("p%d", bgProcs.n), command: command, cmd: cmd, out: out, started: time.Now(), done: make(chan struct{})}
-	bgProcs.m[p.id] = p
-	bgProcs.Unlock()
-	go func() {
-		cmd.Wait()
-		if cmd.ProcessState != nil {
-			p.code = cmd.ProcessState.ExitCode()
-		}
-		close(p.done)
-	}()
-	select {
-	case <-p.done:
-	case <-time.After(time.Duration(wait) * time.Second):
-	}
-	res, _ := processOutput(p.id)
-	return res, true
-}
-
-func processOutput(id string) (string, bool) {
-	bgProcs.Lock()
-	defer bgProcs.Unlock()
-	if id == "" {
-		if len(bgProcs.m) == 0 {
-			return "No hay procesos en segundo plano.", true
-		}
-		var ids []string
-		for k := range bgProcs.m {
-			ids = append(ids, k)
-		}
-		sort.Strings(ids)
-		var sb strings.Builder
-		for _, k := range ids {
-			p := bgProcs.m[k]
-			fmt.Fprintf(&sb, "%s · %s · %s\n", p.id, p.state(), short(p.command, 160))
-		}
-		return sb.String(), true
-	}
-	p := bgProcs.m[id]
-	if p == nil {
-		return "No hay ningún proceso " + id + ".", false
-	}
-	o := p.out.String()
-	if strings.TrimSpace(o) == "" {
-		o = "(sin salida todavía)"
-	}
-	if r := []rune(o); len(r) > 6000 {
-		o = "…" + string(r[len(r)-6000:])
-	}
-	return fmt.Sprintf("Proceso %s (%s): %s\n\n%s", p.id, p.state(), p.command, o), true
-}
-
-func (p *bgProc) state() string {
-	select {
-	case <-p.done:
-		return fmt.Sprintf("terminado, código %d", p.code)
-	default:
-		return "en marcha desde hace " + time.Since(p.started).Round(time.Second).String()
-	}
-}
-
-func stopProcess(id string) (string, bool) {
-	bgProcs.Lock()
-	p := bgProcs.m[id]
-	bgProcs.Unlock()
-	if p == nil {
-		return "No hay ningún proceso " + id + ".", false
-	}
-	select {
-	case <-p.done:
-	default:
-		killTree(p.cmd)
-		select {
-		case <-p.done:
-		case <-time.After(6 * time.Second):
-		}
-	}
-	bgProcs.Lock()
-	delete(bgProcs.m, id)
-	bgProcs.Unlock()
-	return "Parado " + id + ".", true
-}
-
-// StopProcesses para todos los procesos en segundo plano (al salir), el
-// navegador de la IA y el planificador de tareas.
-func StopProcesses() {
-	closeBrowser()
-	StopScheduler()
-	bgProcs.Lock()
-	var ids []string
-	for k := range bgProcs.m {
-		ids = append(ids, k)
-	}
-	bgProcs.Unlock()
-	for _, id := range ids {
-		stopProcess(id)
-	}
 }
 
 // ---------- Memoria del proyecto ----------

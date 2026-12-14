@@ -43,6 +43,7 @@ jobs:
       - name: Construir paquete offline
         env:
           VERSION: ${{ github.event.inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config --global core.longpaths true
           WORK="${RUNNER_TEMP}/work" scripts/build-pack.sh "${{ matrix.target }}" dist
