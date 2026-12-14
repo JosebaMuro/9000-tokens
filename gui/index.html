@@ -406,7 +406,7 @@ body.editor .noeditor{display:none!important}
      <p>Recién instalado, FreeLLMAPI solo usa proveedores sin clave y a veces están saturados. Abre su panel web y añade una clave gratuita (Groq, Gemini, OpenRouter…). Se guarda allí y el chat la usa sola.</p>
      <div class="row"><button class="btn outlined" data-act="web"><svg class="i"><use href="#i-link"/></svg>Panel web</button></div>
     </div>
-    <div class="card"><h3>Infinito</h3><div class="kv" id="hInfo"></div></div>
+    <div class="card"><h3 id="hInfoT">Infinito</h3><div class="kv" id="hInfo"></div></div>
    </div></div>
   </section>
 
@@ -525,7 +525,7 @@ if (THEME === 'dark' || THEME === 'light') { document.documentElement.dataset.th
 if (TOKEN) store.set('t', TOKEN);
 const AND = window.Android || null;
 const EDITOR = HP.get('editor')==='1' || store.get('editor')==='1';
-if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares' }
+if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares'; addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('hInfoT');if(t)t.textContent='Infinito Avatares'}) }
 
 const KIND = {image:{icon:'i-image',label:'Imagen',ph:'Describe la imagen que quieres',busy:'Creando la imagen…'},
               video:{icon:'i-movie',label:'Vídeo',ph:'Describe el vídeo que quieres',busy:'Creando el vídeo… puede tardar varios minutos'},
@@ -970,7 +970,7 @@ function renderState(err){
     }
     $('#hProg').classList.toggle('hide',!st.installing);
     $('#hBar').style.width=Math.round((st.progress||0)*100)+'%';$('#hPct').textContent=Math.round((st.progress||0)*100)+' %';
-    $('#hInfo').innerHTML=`Versión ${esc(st.version)}<br>Proyecto: ${esc(st.project)} (${esc(st.workspace)})<br>Archivos en ${esc(st.files_dir)}<br>Panel de FreeLLMAPI: ${esc(st.dashboard)}`;
+    $('#hInfo').innerHTML=`Versión ${esc(st.version)}${!st.editor&&st.avatar_version?` · Infinito Avatares ${esc(st.avatar_version)}`:''}<br>Proyecto: ${esc(st.project)} (${esc(st.workspace)})<br>Archivos en ${esc(st.files_dir)}<br>Panel de FreeLLMAPI: ${esc(st.dashboard)}`;
     if(st.outdated)msg='Este Infinito trae una versión más nueva de FreeLLMAPI. Pulsa Actualizar: tus claves se conservan.';
   }
   avUpdate();

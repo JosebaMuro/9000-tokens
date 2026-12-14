@@ -43,6 +43,7 @@ if [ -n "$AVBIN" ]; then
   st=$(curl -s -H 'X-Token: prueba' http://127.0.0.1:8687/app/api/state || true)
   echo "editor de avatares: ${st:0:200}"
   echo "$st" | grep -q '"editor":true' || { echo "FALLO: $AVBIN no abrió el editor de avatares"; ok=0; }
+  "$AVBIN" version | grep -q '^infinito-avatares [0-9]' || { echo "FALLO: $AVBIN version no da la versión de Infinito Avatares"; ok=0; }
   PYBIN=$(command -v python3 || command -v python)
   "$PYBIN" - "${RUNNER_TEMP:-/tmp}/cara.png" <<'PY'
 import struct, sys, zlib

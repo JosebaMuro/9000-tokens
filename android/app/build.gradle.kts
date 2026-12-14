@@ -4,6 +4,9 @@ plugins {
 }
 
 val appVersion = (project.findProperty("appVersion") as String?) ?: "1.0.0"
+// Versión de Infinito Avatares: la fija avatar.go (avatarVersion).
+val avatarVersion = Regex("var avatarVersion = \"([^\"]+)\"")
+    .find(rootProject.file("../avatar.go").readText())?.groupValues?.get(1) ?: appVersion
 val appCode = (project.findProperty("appCode") as String?)?.toInt() ?: 1
 
 android {
@@ -40,6 +43,7 @@ android {
         create("avatares") {
             dimension = "app"
             applicationId = "app.infinito.avatares"
+            versionName = avatarVersion
             buildConfigField("boolean", "AVATAR_EDITOR", "true")
             // Otros puertos para poder usarla a la vez que la app principal.
             buildConfigField("int", "GUI_PORT", "8687")
