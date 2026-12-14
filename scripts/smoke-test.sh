@@ -3,7 +3,8 @@
 # y comprueba que FreeLLMAPI responde y que la GUI lo ve.
 set -euo pipefail
 DIST="$1"
-BIN=$(ls "$DIST"/infinito-* | grep -v ligero | head -1)
+BIN=$(ls "$DIST"/infinito-* | grep -v ligero | grep -v avatares | grep -v '\.msi$' | head -1)
+AVBIN=$(ls "$DIST"/infinito-avatares-* 2>/dev/null | grep -v ligero | head -1 || true)
 export INFINITO_DATA="${RUNNER_TEMP:-/tmp}/infinito-data"
 export INFINITO_HOME="${RUNNER_TEMP:-/tmp}/infinito-home"
 export INFINITO_FILES="${RUNNER_TEMP:-/tmp}/infinito-files"
@@ -41,6 +42,29 @@ grep -q '"kilo"' "$INFINITO_HOME/config.json" \
 curl -s -m 60 -N -H 'X-Token: prueba' -X POST -d '{"text":"Hola"}' http://127.0.0.1:8686/app/api/chat | head -5 || true
 kill $PID 2>/dev/null || true
 sleep 2
+# App de avatares: el binario «infinito-avatares-…» abre el editor (puerto 8687)
+# y crea un avatar animado sin IA.
+if [ -n "$AVBIN" ]; then
+  "$AVBIN" --no-open > "${RUNNER_TEMP:-/tmp}/avatares.log" 2>&1 &
+  APID=$!
+  for i in $(seq 1 20); do sleep 1; curl -s -o /dev/null http://127.0.0.1:8687/app/ && break; done
+  st=$(curl -s -H 'X-Token: prueba' http://127.0.0.1:8687/app/api/state || true)
+  echo "editor de avatares: ${st:0:200}"
+  echo "$st" | grep -q '"editor":true' || { echo "FALLO: $AVBIN no abrió el editor de avatares"; ok=0; }
+  PYBIN=$(command -v python3 || command -v python)
+  "$PYBIN" - "${RUNNER_TEMP:-/tmp}/cara.png" <<'PY'
+import struct, sys, zlib
+w = h = 64
+rows = b"".join(b"\x00" + b"".join(bytes((250, 200, 150) if (x-32)**2 + (y-28)**2 < 300 else (120, 180, 230)) for x in range(w)) for y in range(h))
+c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", zlib.compress(rows)) + c(b"IEND", b""))
+PY
+  r=$(curl -s -m 300 -H 'X-Token: prueba' -F mode=create -F name=Prueba -F format=gif -F "file=@${RUNNER_TEMP:-/tmp}/cara.png" http://127.0.0.1:8687/app/upload/avatar || true)
+  echo "crear avatar: ${r:0:200}"
+  echo "$r" | grep -q 'milestone-level-up.gif' || { echo "FALLO: el editor no creó el avatar"; ok=0; }
+  kill $APID 2>/dev/null || true
+  sleep 1
+fi
 tail -20 "${RUNNER_TEMP:-/tmp}/gui.log"
 for l in "$INFINITO_DATA"/logs/*.log; do echo "--- $l"; tail -15 "$l"; done
 [ $ok = 1 ] || { echo "FALLO: FreeLLMAPI o la GUI no respondieron"; exit 1; }

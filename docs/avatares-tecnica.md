@@ -1,0 +1,120 @@
+# Infinito Avatares · Documentación técnica
+
+Versión 1.9.0. Código: `avatar.go`, `avatar_anim.go`, `tui_avatar.go`,
+`gui.go` (rutas de avatares), `gui/index.html` (editor y avatar vivo),
+`android/` (sabor `avatares`).
+
+## 1. El formato de Meta Muse (investigación)
+
+- Muse guarda el avatar como una **imagen fija WebP** y un **clip MP4 H.264
+  por estado**, cuadrado (720×720), de 5–8 s, en bucle; con variantes
+  oscuras opcionales. Estados: `waking`, `idle`, `connecting`, `working`,
+  `waiting_for_subagents`, `making_something`, `milestone_level_up`.
+  Respaldos: `connecting`→`idle`, `waiting_for_subagents`→`working`; un
+  estado sin clip usa `idle` y, si no, la imagen.
+- No hay exportación oficial. Los paquetes de la comunidad son la imagen y
+  los `.mp4` descargados (`avatar.webp`, `animations/idle.mp4`…).
+- Las videollamadas («Muse Realtime Avatar») las genera en directo un modelo
+  de difusión (448×768, 25 fps) en los servidores de Meta: no se reproducen.
+- Fuentes en `guias/08-avatares.md`.
+
+## 2. Paquete en disco
+
+`<config>/avatares/<id>/`:
+
+```
+avatar.json
+avatar.png | avatar.webp
+animations/<estado-con-guiones>.(mp4|gif|webm…)
+animations/<estado>-dark.<ext>
+```
+
+```json
+{"format":"muse-avatar","version":1,"id":"mi-avatar","name":"Mi avatar",
+ "still":"avatar.png","states":{"idle":"animations/idle.mp4"},
+ "dark":{"idle":"animations/idle-dark.mp4"},"source":"creado en local (sin IA)",
+ "created":"2026-12-14T07:00:00Z"}
+```
+
+`rev` (no se guarda) es la fecha de `avatar.json` y se añade a las URL para
+no usar clips viejos de la caché. El avatar de la IA y el del usuario se
+guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
+
+## 3. Importar (`importPack`)
+
+- Agrupa los archivos por carpeta (saltando `animations/`, `states/`,
+  `clips/`…): un grupo = un avatar. Ignora `__MACOSX` y ocultos.
+- Con `avatar.json` (`format: muse-avatar`) se respeta el manifiesto. Si no,
+  `statesFromName` reconoce los estados por palabras del nombre (también
+  combinados: `idle-and-connecting`, `working-and-waiting`; `dark`).
+  Imagen fija: la que se llame avatar/main/still/portrait; si no hay, el
+  primer fotograma del clip idle. Un clip sin nombre de estado hace de `idle`.
+- Límites: 200 MB por archivo, 1 GB en total. Rutas limpiadas
+  (`AvatarFile` nunca sale de la carpeta del avatar).
+
+## 4. Crear y animar sin IA (`avatar_anim.go`)
+
+1. Decodifica PNG/JPEG/GIF/WebP (`golang.org/x/image/webp`) y recorta un
+   cuadrado (en retratos, centrado algo arriba).
+2. Difumina los bordes (`featherEdges`) y toma como fondo la mediana del
+   borde superior y laterales (`borderColor`).
+3. Para cada estado, `motions[estado]` da una pose por instante (escala,
+   giro, desplazamiento, opacidad) y unos adornos: respirar (idle), aparecer
+   con rebote (waking), mecerse con bocadillo de puntos (working), satélites
+   (waiting), chispas (making), salto con confeti y anillo (milestone).
+   `renderFrame` transforma con muestreo bilineal (RGBA premultiplicado).
+4. Codifica:
+   - **MP4**: `ffmpeg -f rawvideo -pix_fmt rgba … -c:v libx264 -pix_fmt yuv420p
+     -movflags +faststart`, 480×480 a 25 fps (`ffmpegPath`, `INFINITO_FFMPEG`).
+   - **GIF**: paleta de 256 colores por corte de mediana sobre todos los
+     fotogramas, tabla de 15 bits y sin tramado (para que no «hierva»),
+     320×320 a 15 fps.
+
+## 5. IA opcional
+
+- Solo si se pide (`ai=1`). `ensureFreeLLMAPI` instala el paquete (si
+  falta) y arranca FreeLLMAPI; en el editor no se arranca al abrir.
+- `aiEditImage`: `POST /v1/images/generations` con `image` en `data:` base64
+  (edición de imagen de FreeLLMAPI) para las poses de `working`,
+  `making_something` y `milestone_level_up`, y para el estilo. Si una pose
+  falla se anima la imagen original y se devuelve una nota.
+- No se usa `/v1/videos/generations` porque su campo `image` necesita una URL
+  https pública.
+
+## 6. API (GUI)
+
+| Ruta | Uso |
+| --- | --- |
+| `GET /app/api/avatars` | Lista, `bot`, `user`, `ffmpeg`, estados y respaldos |
+| `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro) |
+| `POST /app/upload/avatar` (multipart) | `mode`: `import`, `create` (`name`, `format`, `ai`, `style`, `use`), `clip` (`id`, `state`, `dark`), `still` (`id`) |
+| `GET /app/avatars/<id>/<archivo>` | Archivos del avatar (CSP `sandbox`, `nosniff`) |
+
+## 7. La app de avatares
+
+- **Escritorio**: el mismo binario completo con otro nombre
+  (`infinito-avatares-*`, copiado en `scripts/build-pack.sh`). Si el nombre
+  contiene «avatar» y no hay argumentos (o solo `--no-open`), `main.go` llama
+  a `runAvatarEditor`: la GUI con `Editor=true`, en el puerto de la GUI + 1
+  (o `INFINITO_GUI_PORT`), sin arrancar FreeLLMAPI ni el planificador.
+  También `infinito avatares`. El MSI añade el acceso «Infinito Avatares».
+- **Android**: sabor `avatares` (`app.infinito.avatares`), mismo
+  `libinfinito.so` con el paquete de FreeLLMAPI. `BuildConfig.AVATAR_EDITOR`
+  hace que `InfinitoService` ejecute `infinito avatares --no-open` con
+  `INFINITO_GUI_PORT=8687` e `INFINITO_FREELLMAPI_PORT=3002` (para convivir
+  con la app principal), y `GuiActivity` es el lanzador y carga
+  `…/app/#t=…&editor=1`.
+- **Página**: con `editor=1` (o `state.editor`), `body.editor` oculta todo
+  menos «Avatares» e «Inicio».
+- **TUI** (app principal): carita por estado y `/avatar grande` (medios
+  bloques con color real; GIF con `image/gif`, MP4 con ffmpeg).
+
+## 8. Pruebas
+
+- `go test ./...`: `TestStatesFromName`, `TestImportCommunityPacks`,
+  `TestCreateExportImport` (GIF y MP4), `TestAvatarEditor`,
+  `TestAvatarFileStaysInside`.
+- `scripts/smoke-test.sh`: el binario `infinito-avatares-*` completo abre el
+  editor y crea un avatar (Linux y Windows).
+- `scripts/apk-avatares-test.sh` (emulador API 30 y 35/16 KB): abre el APK,
+  comprueba `editor:true`, crea, exporta y rehace un avatar.

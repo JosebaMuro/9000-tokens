@@ -1,0 +1,96 @@
+# Infinito Avatares · Manual de usuario
+
+**Infinito Avatares** es el editor y generador de avatares animados de
+Infinito. Hace avatares como los de **Meta Muse**: una imagen y un clip
+animado para cada estado del asistente. Funciona en **Windows, Linux y
+Android**, con el mismo motor que Infinito: crea y anima **sin internet ni
+IA**, y usa la IA (FreeLLMAPI, incluido) solo si tú lo pides.
+
+Versión de este manual: 1.9.0.
+
+## 1. Qué descargar
+
+En [Releases](https://github.com/JosebaMuro/9000-tokens/releases):
+
+| Sistema | Archivo |
+| --- | --- |
+| Android (app) | `infinito-avatares-android-arm64.apk` |
+| Windows x64 | `infinito-avatares-win-x64.exe` (o el instalador `infinito-win-x64.msi`, que añade «Infinito Avatares» al menú Inicio) |
+| Linux x64 | `infinito-avatares-linux-x64` |
+| Linux ARM64 | `infinito-avatares-linux-arm64` |
+| Android (Termux) | `infinito-avatares-android-termux-arm64` |
+
+Las versiones «-ligero» no llevan FreeLLMAPI: crean y animan igual, pero la
+opción de IA necesita un FreeLLMAPI ya instalado.
+
+Si ya tienes Infinito instalado en el PC, también puedes abrir el editor con
+`infinito avatares`, y desde la app principal en **Ajustes → Avatares
+animados → Abrir el editor de avatares**.
+
+## 2. Abrir
+
+- **Android**: instala el APK y abre «Infinito Avatares». Es otra app distinta
+  de Infinito y pueden estar abiertas a la vez.
+- **Windows**: doble clic en `infinito-avatares-win-x64.exe` (se abre en el
+  navegador).
+- **Linux / Termux**: `chmod +x infinito-avatares-linux-x64 && ./infinito-avatares-linux-x64`.
+  Con `--no-open` no abre el navegador y muestra la dirección.
+
+## 3. Crear un avatar desde una imagen
+
+1. Pulsa **Crear desde una imagen** y elige una foto, un dibujo, una mascota…
+2. Ponle nombre y elige el formato de los clips:
+   - **Automático / MP4**: vídeo H.264, como Muse (necesita ffmpeg en el PC;
+     en Termux `pkg install ffmpeg`).
+   - **GIF**: funciona en todas partes (es lo que usa el APK).
+3. **Poses distintas con IA (opcional)**: si lo activas, la IA redibuja la
+   imagen pensando, creando y celebrando, y opcionalmente en un **estilo**
+   (anime 3D, pixel art…). La primera vez instala y arranca FreeLLMAPI solo.
+   Necesita internet y tarda unos minutos.
+4. Pulsa **Crear**. La imagen se recorta en cuadrado y se anima con un
+   movimiento para cada estado.
+
+## 4. Los estados
+
+| Estado | Cuándo se ve en Infinito | Si falta, usa |
+| --- | --- | --- |
+| Despertando | Al abrir, una vez | En reposo |
+| En reposo | Sin hacer nada | Imagen fija |
+| Conectando | Mientras arranca FreeLLMAPI | En reposo |
+| Pensando | Mientras escribe la respuesta | En reposo |
+| Esperando | Esperando a sus ayudantes o a tu permiso | Pensando |
+| Creando algo | Creando archivos, imágenes… | Pensando |
+| ¡Hecho! | Al terminar, una vez | En reposo |
+
+## 5. Editar
+
+Elige un avatar de la lista. Verás el clip en grande y botones para:
+
+- **Ver cada estado**: pulsa un estado o su miniatura.
+- **Rehacer** un estado (botón ↻ de su fila) o **todos** («Rehacer
+  animaciones»), en el formato elegido, sin IA.
+- **Rehacer con poses de IA**.
+- **Poner un clip propio** en un estado (botón +): `.mp4`, `.webm`, `.gif` o
+  `.webp` animado.
+- **Quitar** el clip de un estado: pasará a usar el de respaldo.
+- **Cambiar la imagen** y después «Rehacer animaciones».
+- **Renombrar**, **Exportar** y **Borrar**.
+
+## 6. Importar y exportar (formato Muse)
+
+- **Importar**: un `.zip` o los archivos sueltos (la imagen `.webp`/`.png` y
+  los clips `.mp4`). Reconoce los nombres de los paquetes de Muse que circulan
+  (`idle.mp4`, `making-something.mp4`, `milestone.mp4`,
+  `idle-and-connecting.mp4`, `…_dark.mp4`). Un ZIP con varias carpetas da un
+  avatar por carpeta.
+- **Exportar**: crea `avatar-<nombre>.zip` (en Android, en
+  `Descargas/Infinito`). Para usarlo en la app principal, impórtalo allí en
+  **Ajustes → Avatares animados → Importar paquete**.
+
+## 7. Problemas frecuentes
+
+- **«Para MP4 hace falta ffmpeg»**: elige GIF o instala ffmpeg.
+- **La opción de IA falla**: revisa en **Inicio** que FreeLLMAPI está en
+  marcha y que tiene algún proveedor de imágenes con clave. Si falla una
+  pose, se usa la imagen original y te lo dice.
+- **El puerto 8687 está ocupado**: cierra la otra copia del editor.

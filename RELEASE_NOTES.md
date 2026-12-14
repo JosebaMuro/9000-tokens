@@ -38,6 +38,15 @@ Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
   borrar. En la app principal: Ajustes → Avatares animados → «Abrir el editor».
 - En el PC: `infinito avatares` abre solo el editor (en el puerto siguiente
   al de la GUI).
+- **Infinito Avatares también en Windows, Linux y Termux**:
+  `infinito-avatares-win-x64.exe`, `infinito-avatares-linux-x64`,
+  `infinito-avatares-linux-arm64` e `infinito-avatares-android-termux-arm64`
+  (completos y ligeros). Al abrirlos van directos al editor. El instalador
+  MSI añade el acceso «Infinito Avatares» al menú Inicio.
+- **Documentación de las dos apps** en la release y en `docs/`: manual de
+  usuario y documentación técnica de Infinito (`infinito-usuario.md`,
+  `infinito-tecnica.md`) y de Infinito Avatares (`avatares-usuario.md`,
+  `avatares-tecnica.md`).
 
 Novedades de la 1.7.0: **avatares animados como los de Meta Muse**.
 

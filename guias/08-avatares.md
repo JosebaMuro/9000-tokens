@@ -134,3 +134,8 @@ Fuentes: [Meta: Muse Realtime Avatar](https://alphasignal.ai/news/meta-s-muse-tu
 [clips MP4 H.264 720×720 y respaldos](https://github.com/Uplift-Foundation/Orbweaver/pull/477),
 [paquetes de la comunidad](https://github.com/Kaliwinki/muse-avatars),
 [Muse Image API (WebP por defecto)](https://dev.meta.ai/docs/image-generation).
+
+## Más información
+
+Manual completo y documentación técnica: `docs/avatares-usuario.md` y
+`docs/avatares-tecnica.md` en el repositorio (también se publican en cada release).
