@@ -67,6 +67,7 @@ var agentTools = []toolSpec{
 		Params: map[string]any{
 			"command":         str("El comando completo, en la sintaxis de la shell indicada en las instrucciones."),
 			"timeout_seconds": num("Tiempo máximo en segundos (por defecto 120, máximo 900)."),
+			"background":      boolean("true para dejarlo en segundo plano (servidores, tareas largas) en vez de esperar: igual que start_process."),
 		}, Req: []string{"command"}},
 	{Name: "read_file",
 		Desc: "Lee un archivo de texto de la carpeta del proyecto. Devuelve las líneas numeradas.",
@@ -178,19 +179,26 @@ func shellCmd(command string) (string, []string, string) {
 func cmdEnv(ws string) []string {
 	var env []string
 	if isTermuxRuntime() && !isTermux() {
-		// App de Android: Node necesita sus bibliotecas.
+		// App de Android: Node, Python y git necesitan sus bibliotecas.
 		env = nodeEnv()
 	} else {
 		env = os.Environ()
-		if nodeInstalled() {
-			bin := filepath.Dir(nodeBin())
-			for i, e := range env {
-				if k := strings.SplitN(e, "=", 2); strings.EqualFold(k[0], "PATH") && len(k) == 2 {
-					env[i] = k[0] + "=" + k[1] + string(os.PathListSeparator) + bin
-				}
+	}
+	// Node, Python y git incluidos con Infinito, al final del PATH.
+	if dirs := runtimeBinDirs(); len(dirs) > 0 {
+		extra := strings.Join(dirs, string(os.PathListSeparator))
+		found := false
+		for i, e := range env {
+			if k := strings.SplitN(e, "=", 2); strings.EqualFold(k[0], "PATH") && len(k) == 2 {
+				env[i] = k[0] + "=" + k[1] + string(os.PathListSeparator) + extra
+				found = true
 			}
 		}
+		if !found {
+			env = append(env, "PATH="+extra)
+		}
 	}
+	env = append(env, runtimeEnv()...)
 	env = append(env, secretEnv()...)
 	return append(env, "INFINITO_PROJECT_DIR="+ws, "PAGER=cat", "GIT_PAGER=cat", "GIT_TERMINAL_PROMPT=0",
 		"DEBIAN_FRONTEND=noninteractive", "CI=1", "NO_COLOR=1", "TERM=dumb")
@@ -241,10 +249,16 @@ func runCommand(ctx context.Context, ws, command string, secs int) (string, bool
 	secs = min(secs, cmdMaxSecs)
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(secs)*time.Second)
 	defer cancel()
-	prog, args, _ := shellCmd(command)
-	cmd := exec.Command(prog, args...)
-	cmd.Dir = ws
-	cmd.Env = cmdEnv(ws)
+	cmd, box, err := sandboxedCmd(ctx, ws, command)
+	if err != nil {
+		return err.Error(), false
+	}
+	if box == "windows" {
+		return wsbRun(ctx, ws, command, secs)
+	}
+	if box == "contenedor" {
+		defer fixOwnership(ws)
+	}
 	cmd.Stdin = nil
 	out := &limitedBuf{max: toolOutMax}
 	cmd.Stdout, cmd.Stderr = out, out
@@ -254,7 +268,6 @@ func runCommand(ctx context.Context, ws, command string, secs int) (string, bool
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	var err error
 	timedOut := false
 	select {
 	case err = <-done:
@@ -755,7 +768,7 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 	}
 	ws := c.wsFor(ctx)
 	path := func(k string) (string, error) { return insideDir(ws, argStr(a, k)) }
-	if spec.Risky || (spec.RiskyFn != nil && spec.RiskyFn(a)) {
+	if (spec.Risky || (spec.RiskyFn != nil && spec.RiskyFn(a))) && !sandboxSkipsAsk(name) {
 		ask := ev
 		ask.Result = askDetail(name, a)
 		if s := scopeOf(ctx); s != nil && s.headless && !s.auto {
@@ -774,12 +787,15 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 	}
 	started := ev
 	emit(chatEvent{Tool: &started})
+	c.snapshotBefore(ctx, ws, name, a)
 	var out string
 	ok := true
 	switch name {
 	case "run_command":
 		if cmdText, err := expandSecrets(argStr(a, "command")); err != nil {
 			out, ok = err.Error(), false
+		} else if argBool(a, "background") {
+			out, ok = startProcessOpts(ctx, ws, cmdText, "", 0, "")
 		} else {
 			out, ok = runCommand(ctx, ws, cmdText, argInt(a, "timeout_seconds"))
 		}
@@ -881,6 +897,7 @@ func (c *Core) runTool(ctx context.Context, call toolCall, emit func(chatEvent))
 		out = string(r[:toolOutMax]) + "\n… (salida recortada)"
 	}
 	ev.Phase, ev.Result, ev.Failed = "end", out, !ok
+	logToolHistory(ctx, ws, ev, out)
 	return ev, out
 }
 
@@ -905,9 +922,7 @@ func (c *Core) agentPromptFor(p Project, ws string) string {
 	case runtime.GOOS == "windows":
 		extra = " Usa la sintaxis de PowerShell."
 	}
-	if nodeInstalled() {
-		extra += " Node.js y npm están disponibles."
-	}
+	extra += runtimesPrompt()
 	return fmt.Sprintf(`
 
 ## Tu ordenador
@@ -935,11 +950,16 @@ Tienes una base de conocimiento local (knowledge_search) con guías para crear h
 		sb.WriteString(".")
 	}
 	sb.WriteString(automationPrompt())
+	sb.WriteString(sandboxPrompt())
+	sb.WriteString(computerPrompt())
 	if m := globalMemory(); m != "" {
 		sb.WriteString("\n\n## Memoria general (notas guardadas con remember scope=global)\n" + m)
 	}
 	if m := projectMemoryAt(ws); m != "" {
 		sb.WriteString("\n\n## Memoria de este proyecto (notas guardadas con remember)\n" + m)
+	}
+	if h := historyPrompt(ws); h != "" {
+		sb.WriteString("\n\n## Historial de este proyecto (lo último que se ha hecho)\n" + h)
 	}
 	if pl := planPrompt(ws); pl != "" {
 		sb.WriteString("\n\n## Plan en curso (herramienta plan)\n" + pl)
@@ -1028,6 +1048,12 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 	}
 	c.append(storedMsg{chatMsg: chatMsg{Role: "user", Content: text}})
 	go c.touchProject()
+	turn := "t" + time.Now().Format("20060102150405") + randHex(2)
+	ctx = withTurn(ctx, turn)
+	turnWS := c.Workspace()
+	if c.agentOn() {
+		appendHistory(turnWS, HistoryEntry{Kind: "pedido", Title: text, Turn: turn})
+	}
 	out := make(chan chatEvent, 64)
 	emit := func(ev chatEvent) {
 		select {
@@ -1088,6 +1114,9 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 			if len(calls) == 0 || !agent {
 				if strings.TrimSpace(text) != "" {
 					c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: strings.TrimSpace(text)}, Via: via})
+					if agent && step > 0 {
+						appendHistory(turnWS, HistoryEntry{Kind: "respuesta", Title: short(strings.TrimSpace(text), 300), Turn: turn})
+					}
 				}
 				return
 			}

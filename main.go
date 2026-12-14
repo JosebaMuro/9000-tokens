@@ -90,6 +90,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "git":
+		os.Exit(runGitLite(args[1:], os.Stdout, os.Stderr))
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":

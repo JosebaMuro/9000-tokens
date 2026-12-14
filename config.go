@@ -49,6 +49,19 @@ type Config struct {
 	// del usuario; vacío = sin avatar.
 	AvatarBot  string `json:"avatar_ia,omitempty"`
 	AvatarUser string `json:"avatar_usuario,omitempty"`
+	// Aislamiento de los comandos de la IA (1.8.0): "" = automático (si hay
+	// una caja lista), "si" = siempre (se prepara si hace falta), "no".
+	Sandbox string `json:"aislamiento,omitempty"`
+	// SandboxKind: caja preferida (bwrap, contenedor, proot, windows).
+	SandboxKind string `json:"aislamiento_tipo,omitempty"`
+	// SandboxAsk: pedir permiso para los comandos aunque estén aislados.
+	SandboxAsk bool `json:"aislamiento_preguntar,omitempty"`
+	// SandboxNoNet: la caja no tiene internet.
+	SandboxNoNet bool `json:"aislamiento_sin_red,omitempty"`
+	// SandboxImage: imagen del contenedor (por defecto debian:stable-slim).
+	SandboxImage string `json:"aislamiento_imagen,omitempty"`
+	// SnapshotsOff: no guardar instantáneas antes de los cambios de la IA.
+	SnapshotsOff bool `json:"instantaneas_no,omitempty"`
 
 	mu   sync.RWMutex
 	path string
