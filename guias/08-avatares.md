@@ -135,6 +135,14 @@ Fuentes: [Meta: Muse Realtime Avatar](https://alphasignal.ai/news/meta-s-muse-tu
 [paquetes de la comunidad](https://github.com/Kaliwinki/muse-avatars),
 [Muse Image API (WebP por defecto)](https://dev.meta.ai/docs/image-generation).
 
+## Escenas y estados de ánimo propios
+
+En el editor puedes añadir los tuyos: estados de ánimo, sentimientos,
+situaciones o escenas («Alegre», «Nostalgia», «En la playa»…), con una
+descripción y palabras clave. Se animan en local (o con una pose dibujada por
+la IA si eliges «Crear con IA»). En el chat, si tu mensaje o la respuesta de
+la IA dicen alguna de sus palabras clave, el avatar lo reproduce al terminar.
+
 ## Más información
 
 Manual completo y documentación técnica: `docs/avatares-usuario.md` y

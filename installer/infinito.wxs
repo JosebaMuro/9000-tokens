@@ -2,7 +2,8 @@
 <!--
   Instalador MSI de Infinito para Windows (WiX Toolset 5).
   Lo genera scripts/build-msi.sh a partir de infinito-win-x64.exe.
-  Variables: Version (x.y.z numérica), Exe (ruta del .exe), Icon (ruta del .ico).
+  Variables: Version (x.y.z numérica), Exe (ruta del .exe), Icon (ruta del .ico),
+  IconAv (.ico de Infinito Avatares).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
@@ -22,6 +23,7 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="infinito.ico" SourceFile="$(Icon)" />
+    <Icon Id="avatares.ico" SourceFile="$(IconAv)" />
     <Property Id="ARPPRODUCTICON" Value="infinito.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/JosebaMuro/9000-tokens" />
     <Property Id="ARPHELPLINK" Value="https://github.com/JosebaMuro/9000-tokens/issues" />
@@ -64,7 +66,7 @@
       <Shortcut Id="MenuTui" Name="Infinito (TUI)" Description="Abrir Infinito en la terminal"
                 Target="[INSTALLFOLDER]infinito.exe" Arguments="tui" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
       <Shortcut Id="MenuAvatares" Name="Infinito Avatares" Description="Editor y generador de avatares animados (formato Meta Muse)"
-                Target="[INSTALLFOLDER]infinito.exe" Arguments="avatares" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+                Target="[INSTALLFOLDER]infinito.exe" Arguments="avatares" WorkingDirectory="INSTALLFOLDER" Icon="avatares.ico" />
       <RemoveFolder Id="QuitarMenu" On="uninstall" />
       <RegistryValue Root="HKLM" Key="Software\Infinito" Name="AccesosMenu" Type="integer" Value="1" KeyPath="yes" />
     </Component>

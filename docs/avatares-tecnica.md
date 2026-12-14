@@ -132,3 +132,34 @@ Infinito Avatares tiene la suya en `avatarVersion` (avatar.go):
 La muestran `infinito-avatares version`, el editor (`/app/api/state`
 devuelve `version` = avatarVersion en modo editor y `avatar_version` siempre)
 y el `versionName` del APK de avatares, que Gradle lee de avatar.go.
+
+## Icono
+
+El icono de Infinito Avatares es el rostro de una imagen que eligió Joseba,
+en un disco con borde rojo y halo blanco sobre el fondo oscuro de Infinito:
+
+- Android: `android/app/src/avatares/res/drawable-nodpi/ic_fg.png` (primer
+  plano del icono adaptativo, 432 px, dentro de la zona segura).
+- Windows: `installer/avatares.ico` (acceso «Infinito Avatares» del MSI;
+  `build-msi.sh` lo pasa como `IconAv`).
+- Editor web: `gui/avatares-icono.png`, servido en `/app/avatares-icono.png`
+  como favicon cuando se abre en modo editor.
+
+## Estados propios (escenas y estados de ánimo)
+
+`avatar_custom.go`. En `avatar.json` van en `custom_states` (campo extra; un
+lector de Muse lo ignora): `id`, `name`, `kind` (animo, sentimiento,
+situacion, escena), `description`, `motion`, `triggers`, `clip`
+(`animations/x-<id>.<mp4|gif>`) y `pose` (`poses/<id>.png`, la imagen de la
+IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
+
+- Movimientos en `customMotions` (pose + adorno por fotograma, igual que los
+  de Muse). `guessMotion` elige por palabras de la descripción.
+- `GenerateCustomState` crea o rehace; con IA pide la pose a FreeLLMAPI
+  (`/images/generations` con `image`) con `customPrompt`; sin IA reutiliza la
+  pose guardada si la hay. `RemoveCustomState` borra el estado y sus archivos.
+- API: `POST /app/api/avatar` con `what: "custom"` (`custom: {id, name, kind,
+  description, motion, triggers}`, `level` = formato, `answer: "ia"`) y
+  `what: "delcustom"` (`kind` = id). `GET avatars` devuelve `motions` y `kinds`.
+- GUI: `avMood` busca las palabras clave en el último mensaje y la respuesta;
+  si encaja, `avOnce("x-<id>")` en lugar de `milestone_level_up`.

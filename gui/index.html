@@ -557,7 +557,7 @@ if (THEME === 'dark' || THEME === 'light') { document.documentElement.dataset.th
 if (TOKEN) store.set('t', TOKEN);
 const AND = window.Android || null;
 const EDITOR = HP.get('editor')==='1' || store.get('editor')==='1';
-if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares'; addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('hInfoT');if(t)t.textContent='Infinito Avatares'}) }
+if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares'; {const l=document.createElement('link');l.rel='icon';l.href='/app/avatares-icono.png';document.head.appendChild(l)} addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('hInfoT');if(t)t.textContent='Infinito Avatares'}) }
 
 const KIND = {image:{icon:'i-image',label:'Imagen',ph:'Describe la imagen que quieres',busy:'Creando la imagen…'},
               video:{icon:'i-movie',label:'Vídeo',ph:'Describe el vídeo que quieres',busy:'Creando el vídeo… puede tardar varios minutos'},
@@ -793,7 +793,8 @@ async function send(){
   }catch(e){okChat=false;if(e.name!=='AbortError')fail(e)}
   S.streaming=null;S.abort=null;S.partial='';S.live=[];
   await loadHistory();updateSend();
-  if(okChat)avOnce('milestone_level_up');
+  if(okChat){const last=[...S.hist].reverse().find(m=>m.role==='assistant'&&m.content&&m.kind!=='tool'&&m.kind!=='error');
+    const mood=avMood(text+' '+(last?last.content:''));avOnce(mood&&avOwn(avById(AV.bot),mood)?mood:'milestone_level_up')}
 }
 async function stop(){
   try{await api('stop',{})}catch(e){}
@@ -1139,10 +1140,21 @@ function avById(id){return id?AV.list.find(a=>a.id===id):null}
 function avURL(a,rel){return '/app/avatars/'+encodeURIComponent(a.id)+'/'+rel.split('/').map(encodeURIComponent).join('/')+'?t='+encodeURIComponent(TOKEN)+(a.rev?'&v='+a.rev:'')}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function avClip(a,st){for(let s=st,n=0;s&&n<6;s=AV.fallback[s],n++){if(isDark()&&a.dark&&a.dark[s])return a.dark[s];if(a.states&&a.states[s])return a.states[s]}return ''}
+function avIsOnce(st){return st==='milestone_level_up'||st==='waking'||String(st).startsWith('x-')}
+function avCustom(a,st){return a&&String(st).startsWith('x-')?(a.custom_states||[]).find(c=>'x-'+c.id===st):null}
+function avLabel(a,st){const c=avCustom(a,st);return c?c.name:(AVLABEL[st]||st)}
+// Escena o estado de ánimo propio que encaja con el texto (sus palabras clave).
+function avFold(t){return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function avMood(text){const a=avById(AV.bot);if(!a||!text)return '';
+  const t=' '+avFold(text).replace(/[^a-z0-9ñ]+/g,' ')+' ';let best='',bn=0;
+  for(const c of a.custom_states||[]){if(!c.clip)continue;let n=0;
+    for(const w of c.triggers||[]){const k=avFold(w).replace(/[^a-z0-9ñ]+/g,' ').trim();if(k&&t.includes(' '+k))n++}
+    if(n>bn){bn=n;best='x-'+c.id}}
+  return best}
 function avOwn(a,st){return !!(a&&((a.states&&a.states[st])||(a.dark&&a.dark[st])))}
 function avInner(a,st,still){
   if(!a)return '';
-  const clip=(still||RM.matches)?'':avClip(a,st), once=st==='milestone_level_up'||st==='waking';
+  const clip=(still||RM.matches)?'':avClip(a,st), once=avIsOnce(st);
   if(clip&&/\.(mp4|webm|m4v|mov)$/i.test(clip))return `<video src="${avURL(a,clip)}"${a.still?` poster="${avURL(a,a.still)}"`:''} autoplay muted playsinline${once?'':' loop'}></video>`;
   if(clip)return `<img src="${avURL(a,clip)}" alt="">`;
   if(a.still)return `<img src="${avURL(a,a.still)}" alt="">`;
@@ -1167,16 +1179,16 @@ function avUpdate(){
   if(!a){b.classList.add('hide');stg.classList.add('hide');$('.chatbody').classList.remove('withstage');AV.cur='';return}
   let st=avDesired();
   if(st==='waking'&&!avOwn(a,'waking')){AV.woke=true;st=avDesired()}
-  const clip=RM.matches?'':avClip(a,st), key=a.id+'|'+clip+'|'+st+'|'+(st==='milestone_level_up'||st==='waking'?'once':'');
+  const clip=RM.matches?'':avClip(a,st), key=a.id+'|'+clip+'|'+st+'|'+(avIsOnce(st)?'once':'');
   b.classList.remove('hide');const showStg=AV.big&&!!(S.hist.length||S.streaming||S.pending);stg.classList.toggle('hide',!showStg);$('.chatbody').classList.toggle('withstage',showStg);
   const busyNow=st!=='idle'&&st!=='connecting';b.classList.toggle('busy',busyNow);$('#avStageAv').classList.toggle('busy',busyNow);
-  $('#avStateTxt').textContent=a.name+' · '+(AVLABEL[st]||st);
+  $('#avStateTxt').textContent=a.name+' · '+avLabel(a,st);
   if(key===AV.cur&&b.firstChild)return;
   // Si el clip no cambia (p. ej. connecting usa el de idle) no se reinicia.
   if(AV.cur&&AV.cur.split('|')[1]===clip&&!key.endsWith('once')&&!AV.cur.endsWith('once')&&b.firstChild){AV.cur=key;return}
   AV.cur=key;
   b.innerHTML=avInner(a,st);$('#avStageAv').innerHTML=avInner(a,st);
-  if(st==='milestone_level_up'||st==='waking'){
+  if(avIsOnce(st)){
     clearTimeout(AV.onceT);
     const vs=[...$$('#avStageAv video'),...b.querySelectorAll('video')];
     vs.forEach(v=>{v.addEventListener('ended',avEndOnce,{once:true});
@@ -1190,7 +1202,9 @@ async function loadAvatars(){
   try{const r=await api('avatars');avApply(r)}catch(e){}
 }
 function avApply(r){
-  AV.list=r.avatars||[];AV.bot=r.bot||'';AV.user=r.user||'';AV.fallback=r.fallback||{};AV.ffmpeg=!!r.ffmpeg;AV.cur='';
+  AV.list=r.avatars||[];AV.motions=r.motions||[];AV.kinds=r.kinds||{};
+  AV.list.forEach(a=>{(a.custom_states||[]).forEach(c=>{if(c.clip){a.states=a.states||{};a.states['x-'+c.id]=c.clip}})});
+  AV.bot=r.bot||'';AV.user=r.user||'';AV.fallback=r.fallback||{};AV.ffmpeg=!!r.ffmpeg;AV.cur='';
   if(AV.sel&&!avById(AV.sel))AV.sel='';
   renderAvatars();renderChat();renderEditor();
 }
@@ -1298,10 +1312,10 @@ function renderEditor(){
   const a=avById(AV.sel), panel=$('#edPanel');
   if(!a){panel.classList.add('hide');return}
   panel.classList.remove('hide');
-  AV.prev=AV.prev&&AVST.includes(AV.prev)?AV.prev:'idle';
+  AV.prev=AV.prev&&(AVST.includes(AV.prev)||avCustom(a,AV.prev))?AV.prev:'idle';
   const fmt=AV.edFmt||'';
   panel.innerHTML=`<div class="aved"><div><div class="av big" id="edBig">${avLoop(a,AV.prev)}</div>
-      <div class="filters" id="edChips" style="flex-wrap:wrap">${AVST.map(s=>`<button class="chip${s===AV.prev?' on':''}" data-edprev="${s}" style="${s===AV.prev?'background:var(--secondary-c)':''}"><span>${esc(AVLABEL[s])}</span></button>`).join('')}</div></div>
+      <div class="filters" id="edChips" style="flex-wrap:wrap">${[...AVST,...(a.custom_states||[]).filter(c=>c.clip).map(c=>'x-'+c.id)].map(s=>`<button class="chip${s===AV.prev?' on':''}" data-edprev="${esc(s)}" style="${s===AV.prev?'background:var(--secondary-c)':''}"><span>${esc(avLabel(a,s))}</span></button>`).join('')}</div></div>
     <div><h3 style="margin:0 0 4px;font-weight:400;font-size:22px">${esc(a.name)}</h3><small>${esc(a.source||'')}</small>
      <div class="row" style="margin:12px 0">
       <button class="btn tonal" data-ed="still">${icon('i-image')}Cambiar imagen</button>
@@ -1318,9 +1332,34 @@ function renderEditor(){
         ${s!=='connecting'?`<button class="ib" title="Rehacer este estado (sin IA)" data-edredo="${s}">${icon('i-refresh')}</button>`:''}
         <button class="ib" title="Poner un clip propio (.mp4, .webm, .gif)" data-edclip="${s}">${icon('i-add')}</button>
         ${own?`<button class="ib" title="Quitar este clip" data-edrm="${s}">${icon('i-delete')}</button>`:''}</div>`}).join('')}</div>
+     <h3 style="margin:18px 0 4px;font-weight:400">Escenas, situaciones y estados de ánimo</h3>
+     <small>Añade los tuyos: un estado de ánimo, un sentimiento, una situación o una escena. Se animan en tu equipo con el movimiento que mejor encaja con la descripción; con IA, además se dibuja una pose nueva. En el chat se reproducen cuando la conversación dice alguna de sus palabras clave.</small>
+     <div>${(a.custom_states||[]).map(c=>{const st='x-'+c.id,mv=(AV.motions.find(m=>m.id===c.motion)||{}).label||c.motion;
+       return `<div class="strow${st===AV.prev?' on':''}"><span class="av" data-edprev="${esc(st)}">${avInner(a,st,true)}</span><div><b>${esc(c.name)}</b><small>${esc(AV.kinds[c.kind]||c.kind)} · ${esc(mv)}${c.pose?' · pose de IA':''}${c.description?' · '+esc(c.description):''}${(c.triggers||[]).length?' · palabras: '+esc(c.triggers.join(', ')):''}</small></div>
+        <button class="ib" title="Rehacer (sin IA)" data-edcx="${esc(c.id)}">${icon('i-refresh')}</button>
+        <button class="ib" title="Editar" data-edce="${esc(c.id)}">${icon('i-edit')}</button>
+        <button class="ib" title="Borrar" data-edcd="${esc(c.id)}">${icon('i-delete')}</button></div>`}).join('')}</div>
+     <div class="card" id="edCForm" style="margin-top:10px;padding:12px">
+      <input type="hidden" id="edCId" value="">
+      <div class="field"><label>Tipo</label><div class="seg" id="edCKind">${Object.entries(AV.kinds).map(([k,v])=>`<button data-v="${k}"${k===(AV.cKind||'animo')?' class="on"':''}>${esc(v)}</button>`).join('')}</div></div>
+      <div class="field"><label for="edCName">Nombre</label><input id="edCName" maxlength="60" placeholder="Alegre, Nostalgia, En la playa, Celebrando un cumpleaños…"></div>
+      <div class="field"><label for="edCDesc">Descripción (qué quieres ver)</label><textarea id="edCDesc" rows="2" maxlength="400" placeholder="Sonríe con los ojos cerrados, muy contento · Mira al mar al atardecer…"></textarea></div>
+      <div class="field"><label for="edCMotion">Movimiento</label><select id="edCMotion"><option value="auto">Automático (según la descripción)</option>${AV.motions.map(m=>`<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('')}</select></div>
+      <div class="field"><label for="edCTrig">Palabras clave para el chat (separadas por comas)</label><input id="edCTrig" placeholder="feliz, genial, enhorabuena"><small>El nombre también cuenta como palabra clave.</small></div>
+      <div class="row"><button class="btn filled" data-edcgo="">${icon('i-add')}<span id="edCGoTxt">Crear</span></button><button class="btn tonal" data-edcgo="ia">${icon('i-image')}Crear con IA</button><button class="btn text hide" id="edCCancel">Cancelar</button></div>
+     </div>
     </div></div>`;
 }
 function edFormat(){return AV.edFmt||''}
+async function edCustom(id,spec,ai){
+  avNote(ai?'La IA está dibujando «'+(spec.name||'el estado')+'» y luego se anima… puede tardar unos minutos':'Animando «'+(spec.name||'el estado')+'»…');avBusy(true);
+  try{const before=avById(id),was=new Set(((before&&before.custom_states)||[]).map(c=>c.id));
+    const r=await api('avatar',{what:'custom',id,level:edFormat(),answer:ai?'ia':'',custom:spec});avApply(r);
+    const na=avById(id),l=(na&&na.custom_states)||[],nc=l.find(c=>!was.has(c.id))||l.find(c=>c.id===spec.id);if(nc){AV.prev='x-'+nc.id;renderEditor()}
+    avNote((r.notes||[]).join(' · '));snack(spec.id?'Estado rehecho':'Estado creado');AV.cur=''}
+  catch(e){avNote('');fail(e)}
+  avBusy(false);
+}
 async function edReanimate(id,state,ai){
   avNote(ai?'La IA está dibujando las poses y luego se animan… puede tardar unos minutos':'Animando '+(state?'«'+AVLABEL[state]+'»':'todos los estados')+'…');avBusy(true);
   try{const r=await api('avatar',{what:'reanimate',id,kind:state||'',level:edFormat(),answer:ai?'ia':''});avApply(r);avNote((r.notes||[]).join(' · '));snack('Animaciones rehechas');AV.cur=''}
@@ -1337,6 +1376,19 @@ document.addEventListener('click',async e=>{
   const rm=e.target.closest('[data-edrm]');
   if(rm&&a){if(!rm.classList.contains('sure')){rm.classList.add('sure');snack('Pulsa otra vez para quitar este clip');setTimeout(()=>rm.classList.remove('sure'),4000);return}
     try{avApply(await api('avatar',{what:'removeclip',id:a.id,kind:rm.dataset.edrm}));snack('Clip quitado')}catch(err){fail(err)}return}
+  const ck=e.target.closest('#edCKind button');if(ck){AV.cKind=ck.dataset.v;$$('#edCKind button').forEach(x=>x.classList.toggle('on',x===ck));return}
+  const cx=e.target.closest('[data-edcx]');if(cx&&a){edCustom(a.id,{id:cx.dataset.edcx},false);return}
+  const ce=e.target.closest('[data-edce]');if(ce&&a){const c=(a.custom_states||[]).find(x=>x.id===ce.dataset.edce);if(!c)return;
+    $('#edCId').value=c.id;$('#edCName').value=c.name;$('#edCDesc').value=c.description||'';$('#edCMotion').value=c.motion||'auto';$('#edCTrig').value=(c.triggers||[]).join(', ');
+    AV.cKind=c.kind;$$('#edCKind button').forEach(x=>x.classList.toggle('on',x.dataset.v===c.kind));$('#edCGoTxt').textContent='Guardar y rehacer';$('#edCCancel').classList.remove('hide');$('#edCForm').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+  if(e.target.closest('#edCCancel')){renderEditor();return}
+  const cd=e.target.closest('[data-edcd]');
+  if(cd&&a){if(!cd.classList.contains('sure')){cd.classList.add('sure');snack('Pulsa otra vez para borrar este estado');setTimeout(()=>cd.classList.remove('sure'),4000);return}
+    try{avApply(await api('avatar',{what:'delcustom',id:a.id,kind:cd.dataset.edcd}));snack('Estado borrado')}catch(err){fail(err)}return}
+  const cg=e.target.closest('[data-edcgo]');if(cg&&a){
+    const spec={id:$('#edCId').value,name:$('#edCName').value.trim(),kind:AV.cKind||'animo',description:$('#edCDesc').value.trim(),motion:$('#edCMotion').value,triggers:$('#edCTrig').value.split(',').map(x=>x.trim()).filter(Boolean)};
+    if(!spec.id&&!spec.name){snack('Ponle un nombre');$('#edCName').focus();return}
+    edCustom(a.id,spec,cg.dataset.edcgo==='ia');return}
   const b=e.target.closest('[data-ed]');if(!b||!a||!b.closest('#edPanel'))return;
   switch(b.dataset.ed){
     case 'still':$('#avStillFile').click();break;

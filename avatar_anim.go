@@ -504,6 +504,51 @@ func encodeMP4(ff string, frames []*image.RGBA, fps int, out string) error {
 	return nil
 }
 
+// clipSetup decide el formato de los clips (mp4 si hay ffmpeg, si no gif),
+// su tamaño y sus fotogramas por segundo.
+func clipSetup(format string) (string, string, int, int, error) {
+	ff := ffmpegPath()
+	if format == "" {
+		format = "gif"
+		if ff != "" {
+			format = "mp4"
+		}
+	}
+	if format != "mp4" && format != "gif" {
+		return "", "", 0, 0, errors.New("formato no válido: usa mp4 o gif")
+	}
+	if format == "mp4" && ff == "" {
+		return "", "", 0, 0, errors.New("para MP4 hace falta ffmpeg (en Termux: pkg install ffmpeg); elige GIF")
+	}
+	if format == "gif" {
+		return format, ff, 320, 15, nil
+	}
+	return format, ff, 480, 25, nil
+}
+
+// writeClipFile codifica los fotogramas y los guarda en dir/rel (sin dejar
+// archivos a medias si algo falla).
+func writeClipFile(dir, rel, format, ff string, frames []*image.RGBA, fps int) error {
+	out := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if format == "mp4" {
+		if err := encodeMP4(ff, frames, fps, out+".tmp.mp4"); err != nil {
+			return err
+		}
+	} else {
+		b, err := encodeGIF(frames, fps)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(out+".tmp.mp4", b, 0o644); err != nil {
+			return err
+		}
+	}
+	return os.Rename(out+".tmp.mp4", out)
+}
+
 func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.RGBA) []*image.RGBA {
 	m := motions[state]
 	nf := int(m.seconds * float64(fps))
@@ -585,19 +630,9 @@ func (o AvatarCreateOpts) say(s string) {
 // src. Con o.AI, la IA dibuja antes la pose de los estados que la tienen.
 func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, states []string, o AvatarCreateOpts) ([]string, error) {
 	var notes []string
-	format := o.Format
-	ff := ffmpegPath()
-	if format == "" {
-		format = "gif"
-		if ff != "" {
-			format = "mp4"
-		}
-	}
-	if format != "mp4" && format != "gif" {
-		return nil, errors.New("formato no válido: usa mp4 o gif")
-	}
-	if format == "mp4" && ff == "" {
-		return nil, errors.New("para MP4 hace falta ffmpeg (en Termux: pkg install ffmpeg); elige GIF")
+	format, ff, size, fps, err := clipSetup(o.Format)
+	if err != nil {
+		return nil, err
 	}
 	poses := map[string]image.Image{}
 	if o.AI {
@@ -624,10 +659,6 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 			}
 			poses[st] = p
 		}
-	}
-	size, fps := 480, 25
-	if format == "gif" {
-		size, fps = 320, 15
 	}
 	dir := filepath.Join(avatarsDir(), a.ID)
 	if err := os.MkdirAll(filepath.Join(dir, "animations"), 0o755); err != nil {
@@ -657,24 +688,10 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 		}
 		frames := renderClip(base, st, size, fps, bg, accent)
 		rel := "animations/" + strings.ReplaceAll(st, "_", "-") + "." + format
-		out := filepath.Join(dir, filepath.FromSlash(rel))
-		if format == "mp4" {
-			if err := encodeMP4(ff, frames, fps, out+".tmp.mp4"); err != nil {
-				return nil, err
-			}
-		} else {
-			b, err := encodeGIF(frames, fps)
-			if err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(out+".tmp.mp4", b, 0o644); err != nil {
-				return nil, err
-			}
-		}
 		if old := a.States[st]; old != "" && old != rel {
 			_ = removeIfUnused(a, old, st)
 		}
-		if err := os.Rename(out+".tmp.mp4", out); err != nil {
+		if err := writeClipFile(dir, rel, format, ff, frames, fps); err != nil {
 			return nil, err
 		}
 		a.States[st] = rel

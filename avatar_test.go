@@ -227,3 +227,65 @@ func TestAvatarEditor(t *testing.T) {
 }
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+func TestCustomStates(t *testing.T) {
+	avatarEnv(t)
+	c := &Core{cfg: defaultConfig()}
+	c.cfg.path = filepath.Join(os.Getenv("INFINITO_HOME"), "config.json")
+	a, _, err := c.CreateAvatarFromImage(context.Background(), testFace(t, 60, 60), AvatarCreateOpts{Name: "Ánimos", Format: "gif"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	cs, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "Muy alegre", Kind: "animo", Description: "sonríe feliz", Triggers: []string{"genial", " Enhorabuena "}}, AvatarCreateOpts{Format: "gif"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cs.ID != "muy-alegre" || cs.Motion != "alegria" || cs.Clip != "animations/x-muy-alegre.gif" {
+		t.Fatalf("estado: %+v", cs)
+	}
+	if !contains(cs.Triggers, "enhorabuena") || !contains(cs.Triggers, "muy alegre") {
+		t.Fatalf("palabras clave: %v", cs.Triggers)
+	}
+	sc, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "En la playa", Kind: "escena", Description: "mirando el mar al atardecer"}, AvatarCreateOpts{Format: "gif"})
+	if err != nil || sc.Motion != "escena" {
+		t.Fatalf("escena: %+v %v", sc, err)
+	}
+	if _, _, err := c.GenerateCustomState(ctx, a.ID, CustomStateSpec{Name: "Muy alegre", Motion: "bailar"}, AvatarCreateOpts{Format: "gif"}); err == nil {
+		t.Fatal("movimiento desconocido aceptado")
+	}
+	// Rehacer con otro movimiento, mismo archivo.
+	if cs, _, err = c.GenerateCustomState(ctx, a.ID, CustomStateSpec{ID: "muy-alegre", Motion: "fiesta"}, AvatarCreateOpts{Format: "gif"}); err != nil || cs.Motion != "fiesta" || cs.Name != "Muy alegre" {
+		t.Fatalf("rehacer: %+v %v", cs, err)
+	}
+	b, _ := LoadAvatar(a.ID)
+	if len(b.Custom) != 2 || b.Clip("x-muy-alegre", false) != "animations/x-muy-alegre.gif" {
+		t.Fatalf("guardado: %+v", b.Custom)
+	}
+	// Exportar e importar conserva los estados propios.
+	zp, err := ExportAvatar(a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zf, _ := FilePath(zp)
+	imp, err := ImportAvatarPath(zf, "")
+	if err != nil || len(imp) != 1 {
+		t.Fatalf("importar: %v %v", imp, err)
+	}
+	if len(imp[0].Custom) != 2 || imp[0].Clip("x-en-la-playa", false) == "" {
+		t.Fatalf("importado sin estados propios: %+v", imp[0].Custom)
+	}
+	if p, _ := AvatarFile(imp[0].ID, imp[0].Clip("x-en-la-playa", false)); !fileExists(p) {
+		t.Fatal("falta el clip importado")
+	}
+	if err := RemoveCustomState(a.ID, "en-la-playa"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = LoadAvatar(a.ID)
+	if len(b.Custom) != 1 {
+		t.Fatal("no se borró")
+	}
+	if p, _ := AvatarFile(a.ID, "animations/x-en-la-playa.gif"); fileExists(p) {
+		t.Fatal("el clip borrado sigue en disco")
+	}
+}
