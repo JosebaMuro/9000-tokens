@@ -223,9 +223,31 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 .trow:first-of-type{border-top:0}
 .trow div{flex:1;min-width:0}.trow small{display:block;opacity:.75;word-break:break-word}
 .ask code{display:block;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--surface);color:var(--on-surface);border-radius:8px;padding:8px 10px;margin:6px 0 10px}
+/* Avatares animados (formato Muse) */
+.av{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;border:0;padding:0;background:var(--primary-c);color:var(--on-primary-c);display:inline-grid;place-items:center;font-weight:500;font-size:18px;cursor:pointer;position:relative}
+.av img,.av video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.av.sm{width:28px;height:28px;font-size:13px;cursor:default}
+.av.md{width:56px;height:56px;font-size:22px}
+.av.xl{width:132px;height:132px;font-size:48px;cursor:default}
+.av.live::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px var(--primary);opacity:0;transition:opacity .3s}
+.av.live.busy::after{opacity:1;animation:avpulse 1.4s ease-in-out infinite}
+@keyframes avpulse{50%{opacity:.25}}
+.chatbody{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.stage{position:absolute;right:16px;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:4px;z-index:5;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,.25))}
+.stage small{font-size:12px;background:var(--surface-3);color:var(--on-surface-v);padding:2px 10px;border-radius:10px}
+@media (max-width:640px){.stage .av.xl{width:92px;height:92px}}
+.chatbody.withstage .msgs{padding-bottom:190px}
+@media (max-width:640px){.chatbody.withstage .msgs{padding-bottom:140px}}
+.urow{display:flex;gap:8px;align-items:flex-end;justify-content:flex-end;width:100%}
+.urow .bubble{max-width:min(80%,640px)}
+.avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.avgrid figure{margin:0;text-align:center;font-size:12px;color:var(--on-surface-v)}
+.avgrid .av{width:100%;height:auto;aspect-ratio:1;border-radius:20px;cursor:default}
+.avpick{display:flex;gap:12px;align-items:center}
+.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--primary-c);color:var(--on-primary-c);margin-left:6px;vertical-align:middle}
 .titlebtn{border:0;background:transparent;display:flex;align-items:center;gap:6px;min-width:0;flex:1;cursor:pointer;padding:0;text-align:left}
 .titlebtn h1{flex:none;max-width:100%}
-.titlebtn small{font-size:12px;color:var(--on-surface-v);display:block}
+.titlebtn small{font-size:12px;color:var(--on-surface-v);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .titlebtn svg.i{color:var(--on-surface-v);width:20px;height:20px}
 
 /* Proyectos */
@@ -294,11 +316,13 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
   <!-- Chat -->
   <section class="page on" id="p-chat">
    <div class="top">
+    <button class="av live hide" id="botAv" title="Avatar de la IA (pulsa para verlo en grande)"></button>
     <button class="titlebtn" id="projTitle" title="Cambiar de proyecto"><div style="min-width:0"><h1 id="projName">Infinito</h1><small id="projSub">Proyecto</small></div><svg class="i"><use href="#i-expand"/></svg></button>
     <button class="chip" id="modelChip" title="Elegir modelo"><span class="dot" id="chatDot"></span><span id="modelName">auto</span><svg class="i"><use href="#i-expand"/></svg></button>
     <button class="ib" id="newChat" title="Nueva conversación"><svg class="i"><use href="#i-new"/></svg></button>
    </div>
-   <div class="msgs" id="msgs"></div>
+   <div class="chatbody"><div class="msgs" id="msgs"></div>
+    <div class="stage hide" id="avStage" title="Pulsa para esconderlo"><div class="av xl live" id="avStageAv"></div><small id="avStateTxt"></small></div></div>
    <div class="composer">
     <div class="wrap">
      <div class="modechip" id="modeChip"><svg class="i"><use id="modeIcon" href="#i-image"/></svg><span id="modeLabel">Imagen</span><button id="modeOff" title="Quitar"><svg class="i"><use href="#i-close"/></svg></button></div>
@@ -387,6 +411,15 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
      <h3>Ordenador propio e internet</h3>
      <div class="switchrow"><div>Dejar que la IA use su ordenador<small>Puede ejecutar comandos, trabajar con archivos en la carpeta del proyecto, buscar en internet y leer webs.</small></div><label class="sw"><input type="checkbox" id="sAgent"><span></span></label></div>
      <div class="switchrow"><div>No pedir permiso<small>Si lo activas, ejecuta comandos y borra archivos sin preguntarte. Hazlo solo si te fías.</small></div><label class="sw"><input type="checkbox" id="sAgentAuto"><span></span></label></div>
+    </div>
+    <div class="card">
+     <h3>Avatares animados</h3>
+     <p>Como los de Meta Muse: una imagen y un clip por cada estado (despertando, en reposo, pensando, creando algo, ¡hecho!…) que cambia según lo que hace la IA. Importa un paquete Muse (.zip, o la imagen .webp y sus .mp4) o crea uno desde cualquier imagen: se anima en tu equipo, sin IA.</p>
+     <div id="sAvatars"></div>
+     <div class="row" style="margin-top:8px"><button class="btn filled" id="avCreate"><svg class="i"><use href="#i-image"/></svg>Crear desde una imagen</button><button class="btn tonal" id="avImport"><svg class="i"><use href="#i-download"/></svg>Importar paquete</button></div>
+     <small id="avNote"></small>
+     <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov" style="display:none">
+     <input type="file" id="avImg" accept="image/*,.webp" style="display:none">
     </div>
     <div class="card">
      <h3>Herramientas propias de la IA</h3>
@@ -568,7 +601,8 @@ function renderChat(){
   const stick = S.stick!==false;
   const h=S.hist; let html='';
   if(!h.length && !S.streaming && !S.pending){
-    html=`<div class="empty"><div class="logo">♾</div><h2>¿En qué te ayudo?</h2><p>Responde FreeLLMAPI con modelos de IA gratuitos.</p>
+    const ba=avById(AV.bot);
+    html=`<div class="empty"><div class="logo">${ba?`<div class="av xl" style="margin:0 auto">${avInner(ba,'idle',true)}</div>`:'♾'}</div><h2>${ba?esc(ba.name)+' · ':''}¿En qué te ayudo?</h2><p>Responde FreeLLMAPI con modelos de IA gratuitos.</p>
       <div class="sugs">
        <button class="sug" data-sug="Explícame de forma sencilla cómo funciona una red neuronal">${icon('i-chat')}<span>Explícame cómo funciona una red neuronal</span></button>
        <button class="sug" data-sug="Escribe un script en Python que renombre todas las fotos de una carpeta con su fecha">${icon('i-code')}<span>Un script en Python para renombrar fotos</span></button>
@@ -579,19 +613,19 @@ function renderChat(){
       </div></div>`;
   }
   h.forEach((m,i)=>{
-    if(m.role==='user'){html+=`<div class="msg user"><div class="bubble">${esc(m.content)}</div></div>`;return}
+    if(m.role==='user'){html+=userHTML(m.content);return}
     if(m.kind==='tool'){html+=`<div class="msg bot">${stepHTML(m.tool,m.title,m.content,m.failed)}</div>`;return}
     if(m.role==='assistant'&&!m.content&&!(m.files&&m.files.length))return;
     if(m.kind==='error'){html+=`<div class="msg bot err"><div class="bubble"><b>No hubo respuesta</b><br>${esc(m.content)}<br><small>${esc(m.hint||'')}</small></div></div>`;return}
     if(m.files&&m.files.length){
       html+=`<div class="msg bot"><div class="bubble media">${m.files.map(f=>mediaHTML(f)+`<div class="fname">${esc(f)}</div>`).join('')}</div>
         <div class="meta">${esc(m.via||'')}${m.files.map(fileActs).join('')}</div></div>`;return}
-    html+=`<div class="msg bot"><div class="bubble">${md(m.content)}</div><div class="meta">${esc(m.via||'')}
+    html+=`<div class="msg bot"><div class="bubble">${md(m.content)}</div><div class="meta">${botMini()}${esc(m.via||'')}
       <button class="ib" title="Copiar" data-copymsg="${i}">${icon('i-copy')}</button>
       <button class="ib" title="Guardar como archivo" data-savemsg="${i}">${icon('i-save')}</button></div></div>`;
   });
   if(S.streaming){
-    html+=`<div class="msg user"><div class="bubble">${esc(S.streaming)}</div></div>`;
+    html+=userHTML(S.streaming);
     const segs=S.live;let inner='';
     segs.forEach((g,k)=>{
       if(g.t==='text'){if(g.s.trim())inner+=`<div class="msg bot"><div class="bubble">${md(g.s)}${k===segs.length-1?'<span class="cursor"></span>':''}</div></div>`}
@@ -603,12 +637,19 @@ function renderChat(){
     html+=inner+`<div class="msg bot"><div class="meta">FreeLLMAPI${S.route?' · '+esc(S.route):''}</div></div>`;
   }
   if(S.pending){
-    html+=`<div class="msg user"><div class="bubble">${esc(S.pending.prompt)}</div></div>`;
+    html+=userHTML(S.pending.prompt);
     html+=`<div class="msg bot"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span> ${esc(KIND[S.pending.kind].busy)}</div></div>`;
   }
   msgsEl.innerHTML=html;
   if(stick)scrollBottom(true);
+  avUpdate();
 }
+function userHTML(t){
+  const ua=avById(AV.user);
+  if(!ua)return `<div class="msg user"><div class="bubble">${esc(t)}</div></div>`;
+  return `<div class="msg user"><div class="urow"><div class="bubble">${esc(t)}</div><span class="av sm">${avInner(ua,'idle',true)}</span></div></div>`;
+}
+function botMini(){const a=avById(AV.bot);return a?`<span class="av sm" style="margin-right:6px">${avInner(a,'idle',true)}</span>`:''}
 async function loadHistory(){
   try{const h=await api('history');h.forEach(m=>{if(m.kind==='error')m.hint=hintFor(m.content)});S.hist=h;renderChat()}catch(e){fail(e)}
 }
@@ -648,12 +689,12 @@ async function send(){
   if(S.mode){
     const kind=S.mode; setMode('');
     S.pending={kind,prompt:KIND[kind].label+': '+text};renderChat();updateSend();
-    try{await api('media',{kind,prompt:text});snack('Listo: guardado en Archivos')}
+    try{await api('media',{kind,prompt:text});snack('Listo: guardado en Archivos');S.okDone=true}
     catch(e){if(!/context canceled/.test(e.message))fail(e)}
-    S.pending=null;await loadHistory();updateSend();return;
+    S.pending=null;await loadHistory();updateSend();if(S.okDone){S.okDone=false;avOnce('milestone_level_up')}return;
   }
   S.streaming=text;S.partial='';S.route='';S.live=[];renderChat();updateSend();
-  const ac=new AbortController();S.abort=ac;
+  const ac=new AbortController();S.abort=ac;let okChat=true;
   try{
     const r=await fetch('/app/api/chat',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:JSON.stringify({text}),signal:ac.signal});
     if(!r.ok){let j={};try{j=await r.json()}catch(e){}const e=new Error(j.error||('HTTP '+r.status));e.hint=j.hint;throw e}
@@ -667,13 +708,14 @@ async function send(){
         if(ev.delta){S.partial+=ev.delta;const l=S.live[S.live.length-1];if(l&&l.t==='text')l.s+=ev.delta;else S.live.push({t:'text',s:ev.delta})}
         if(ev.tool){const i=S.live.findIndex(g=>g.t==='tool'&&g.ev.id===ev.tool.id);if(i>=0)S.live[i].ev=ev.tool;else S.live.push({t:'tool',ev:ev.tool});t=0}
         if(ev.route)S.route=ev.route;
-        if(ev.error&&!/context canceled/.test(ev.error))snack(ev.hint||ev.error);
+        if(ev.error){okChat=false;if(!/context canceled/.test(ev.error))snack(ev.hint||ev.error)}
       }
       const now=Date.now();if(now-t>60){t=now;renderChat()}
     }
-  }catch(e){if(e.name!=='AbortError')fail(e)}
+  }catch(e){okChat=false;if(e.name!=='AbortError')fail(e)}
   S.streaming=null;S.abort=null;S.partial='';S.live=[];
   await loadHistory();updateSend();
+  if(okChat)avOnce('milestone_level_up');
 }
 async function stop(){
   try{await api('stop',{})}catch(e){}
@@ -892,6 +934,7 @@ function renderState(err){
     $('#hInfo').innerHTML=`Versión ${esc(st.version)}<br>Proyecto: ${esc(st.project)} (${esc(st.workspace)})<br>Archivos en ${esc(st.files_dir)}<br>Panel de FreeLLMAPI: ${esc(st.dashboard)}`;
     if(st.outdated)msg='Este Infinito trae una versión más nueva de FreeLLMAPI. Pulsa Actualizar: tus claves se conservan.';
   }
+  avUpdate();
   dot.className='dot '+cls;cd.className='dot '+cls;$('#hState').textContent=txt;$('#hMsg').textContent=msg;
   $('#hActs').innerHTML=acts.map(([a,c,i,l])=>`<button class="btn ${c}" data-act="${a}">${icon(i)}${l}</button>`).join('');
 }
@@ -909,7 +952,7 @@ async function showLog(){
 /* ---------- Ajustes ---------- */
 async function loadSettings(){
   try{S.settings=await api('settings');fillSettings()}catch(e){fail(e)}
-  loadTools();loadTasks();
+  loadTools();loadTasks();loadAvatars();
 }
 async function loadTasks(){
   try{
@@ -961,11 +1004,160 @@ $('#sSave').onclick=async()=>{
 };
 if(AND&&AND.switchMode){$('#sAndroid').style.display='';$('#toTui').onclick=()=>AND.switchMode('tui')}
 
+/* ---------- Avatares animados (formato Muse) ---------- */
+const lstore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const AV={list:[],bot:'',user:'',fallback:{},ffmpeg:false,once:'',onceT:0,woke:false,cur:'',big:lstore.get('avbig')!=='0',pick:null};
+const AVLABEL={waking:'Despertando',idle:'En reposo',connecting:'Conectando',working:'Pensando',waiting_for_subagents:'Esperando',making_something:'Creando algo',milestone_level_up:'¡Hecho!'};
+const AVMAKE=new Set(['write_file','edit_file','generate_image','generate_video','text_to_speech','create_document','create_tool','run_code','archive','download_file','copy_path','move_path','git']);
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function avById(id){return id?AV.list.find(a=>a.id===id):null}
+function avURL(a,rel){return '/app/avatars/'+encodeURIComponent(a.id)+'/'+rel.split('/').map(encodeURIComponent).join('/')+'?t='+encodeURIComponent(TOKEN)}
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function avClip(a,st){for(let s=st,n=0;s&&n<6;s=AV.fallback[s],n++){if(isDark()&&a.dark&&a.dark[s])return a.dark[s];if(a.states&&a.states[s])return a.states[s]}return ''}
+function avOwn(a,st){return !!(a&&((a.states&&a.states[st])||(a.dark&&a.dark[st])))}
+function avInner(a,st,still){
+  if(!a)return '';
+  const clip=(still||RM.matches)?'':avClip(a,st), once=st==='milestone_level_up'||st==='waking';
+  if(clip&&/\.(mp4|webm|m4v|mov)$/i.test(clip))return `<video src="${avURL(a,clip)}"${a.still?` poster="${avURL(a,a.still)}"`:''} autoplay muted playsinline${once?'':' loop'}></video>`;
+  if(clip)return `<img src="${avURL(a,clip)}" alt="">`;
+  if(a.still)return `<img src="${avURL(a,a.still)}" alt="">`;
+  return esc((a.name||'?').slice(0,1).toUpperCase());
+}
+function avDesired(){
+  // Lo que hace la IA ahora manda sobre los clips «de una vez».
+  if(S.pending||S.streaming){AV.woke=true;AV.once=''}
+  if(AV.once)return AV.once;
+  if(!AV.woke)return 'waking';
+  if(S.pending)return 'making_something';
+  if(S.streaming){const l=S.live[S.live.length-1];
+    if(l&&l.t==='tool'&&l.ev.phase!=='end'){if(l.ev.phase==='ask'||l.ev.name==='delegate_task')return 'waiting_for_subagents';if(AVMAKE.has(l.ev.name))return 'making_something'}
+    return 'working'}
+  if(S.st&&!S.st.ok)return 'connecting';
+  return 'idle';
+}
+function avEndOnce(){clearTimeout(AV.onceT);if(!AV.woke)AV.woke=true;AV.once='';avUpdate()}
+function avOnce(st){const a=avById(AV.bot);if(!a||!avOwn(a,st)||RM.matches)return;AV.once=st;avUpdate()}
+function avUpdate(){
+  const a=avById(AV.bot), b=$('#botAv'), stg=$('#avStage');
+  if(!a){b.classList.add('hide');stg.classList.add('hide');$('.chatbody').classList.remove('withstage');AV.cur='';return}
+  let st=avDesired();
+  if(st==='waking'&&!avOwn(a,'waking')){AV.woke=true;st=avDesired()}
+  const clip=RM.matches?'':avClip(a,st), key=a.id+'|'+clip+'|'+st+'|'+(st==='milestone_level_up'||st==='waking'?'once':'');
+  b.classList.remove('hide');const showStg=AV.big&&!!(S.hist.length||S.streaming||S.pending);stg.classList.toggle('hide',!showStg);$('.chatbody').classList.toggle('withstage',showStg);
+  const busyNow=st!=='idle'&&st!=='connecting';b.classList.toggle('busy',busyNow);$('#avStageAv').classList.toggle('busy',busyNow);
+  $('#avStateTxt').textContent=a.name+' · '+(AVLABEL[st]||st);
+  if(key===AV.cur&&b.firstChild)return;
+  // Si el clip no cambia (p. ej. connecting usa el de idle) no se reinicia.
+  if(AV.cur&&AV.cur.split('|')[1]===clip&&!key.endsWith('once')&&!AV.cur.endsWith('once')&&b.firstChild){AV.cur=key;return}
+  AV.cur=key;
+  b.innerHTML=avInner(a,st);$('#avStageAv').innerHTML=avInner(a,st);
+  if(st==='milestone_level_up'||st==='waking'){
+    clearTimeout(AV.onceT);
+    const vs=[...$$('#avStageAv video'),...b.querySelectorAll('video')];
+    vs.forEach(v=>{v.addEventListener('ended',avEndOnce,{once:true});
+      v.addEventListener('loadedmetadata',()=>{if(isFinite(v.duration)){clearTimeout(AV.onceT);AV.onceT=setTimeout(avEndOnce,v.duration*1000+400)}},{once:true})});
+    AV.onceT=setTimeout(avEndOnce,vs.length?9000:2600);
+  }
+}
+$('#botAv').onclick=()=>{AV.big=!AV.big;lstore.set('avbig',AV.big?'1':'0');avUpdate()};
+$('#avStage').onclick=()=>{AV.big=false;lstore.set('avbig','0');avUpdate()};
+async function loadAvatars(){
+  try{const r=await api('avatars');avApply(r)}catch(e){}
+}
+function avApply(r){
+  AV.list=r.avatars||[];AV.bot=r.bot||'';AV.user=r.user||'';AV.fallback=r.fallback||{};AV.ffmpeg=!!r.ffmpeg;AV.cur='';
+  renderAvatars();renderChat();
+}
+function renderAvatars(){
+  const el=$('#sAvatars');if(!el)return;
+  el.innerHTML=AV.list.length?AV.list.map(a=>{const n=Object.keys(a.states||{}).length;
+    return `<div class="trow"><span class="av md" data-avview="${esc(a.id)}" title="Ver sus estados">${avInner(a,'idle')}</span><div><b>${esc(a.name)}</b>${a.id===AV.bot?'<span class="badge">IA</span>':''}${a.id===AV.user?'<span class="badge">Tú</span>':''}
+      <small>${n} ${n===1?'estado animado':'estados animados'} · ${esc(a.source||'')}</small></div>
+      <button class="ib" title="${a.id===AV.bot?'Quitar de la IA':'Usar para la IA'}" data-avuse="bot" data-id="${esc(a.id)}">${icon(a.id===AV.bot?'i-close':'i-chat')}</button>
+      <button class="ib" title="${a.id===AV.user?'Quitar de mí':'Usar como mi avatar'}" data-avuse="user" data-id="${esc(a.id)}">${icon(a.id===AV.user?'i-close':'i-check')}</button>
+      <button class="ib" title="Exportar en formato Muse (.zip)" data-avexp="${esc(a.id)}">${icon('i-download')}</button>
+      <button class="ib" title="Borrar" data-avdel="${esc(a.id)}">${icon('i-delete')}</button></div>`}).join('')
+    :'<p><small>Todavía no tienes ninguno.</small></p>';
+}
+function avViewDlg(id){
+  const a=avById(id);if(!a)return;
+  const sts=['waking','idle','connecting','working','waiting_for_subagents','making_something','milestone_level_up'];
+  // Aquí todos los estados van en bucle para poder verlos.
+  const fig=s=>{const c=RM.matches?'':avClip(a,s);
+    const inner=!c?avInner(a,s,true):/\.(mp4|webm|m4v|mov)$/i.test(c)?`<video src="${avURL(a,c)}" autoplay muted playsinline loop></video>`:`<img src="${avURL(a,c)}" alt="">`;
+    return `<figure><div class="av">${inner}</div>${esc(AVLABEL[s])}${avOwn(a,s)?'':' <small>(usa otro)</small>'}</figure>`};
+  dialog(a.name,`<div class="avgrid">${sts.map(fig).join('')}</div><small>${esc(a.source||'')}</small>`,[['Renombrar','text',()=>setTimeout(()=>avRename(id),0)],['Cerrar','filled']]);
+}
+function avRename(id){
+  const a=avById(id);
+  dialog('Renombrar avatar',`<div class="field" style="margin:0"><label for="avName">Nombre</label><input class="input" id="avName" maxlength="60" value="${esc(a?a.name:'')}"></div>`,
+    [['Cancelar','text'],['Guardar','filled',()=>{const n=$('#avName').value;api('avatar',{what:'rename',id,name:n}).then(avApply).catch(fail)}]]);
+}
+document.addEventListener('click',async e=>{
+  const v=e.target.closest('[data-avview]');if(v){avViewDlg(v.dataset.avview);return}
+  const u=e.target.closest('[data-avuse]');
+  if(u){const who=u.dataset.avuse, cur=who==='bot'?AV.bot:AV.user, id=cur===u.dataset.id?'':u.dataset.id;
+    try{avApply(await api('avatar',{what:'use',id,who}));snack(id?(who==='bot'?'Ahora la IA usa este avatar':'Ahora es tu avatar'):'Avatar quitado');if(id&&who==='bot'){AV.woke=false;AV.cur=''}}catch(err){fail(err)}return}
+  const x=e.target.closest('[data-avexp]');
+  if(x){try{const r=await api('avatar',{what:'export',id:x.dataset.avexp});avApply(r);
+      if(AND&&AND.saveFile){AND.saveFile(r.exported);snack('Guardando '+r.exported+' en Descargas…')}
+      else{const l=document.createElement('a');l.href=fileURL(r.exported,1);l.download=r.exported;document.body.appendChild(l);l.click();l.remove();snack('Exportado: '+r.exported+' (también en Archivos)')}
+    }catch(err){fail(err)}return}
+  const d=e.target.closest('[data-avdel]');
+  if(d){if(!d.classList.contains('sure')){d.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>d.classList.remove('sure'),4000);return}
+    try{avApply(await api('avatar',{what:'delete',id:d.dataset.avdel}));snack('Avatar borrado')}catch(err){fail(err)}}
+});
+async function avUpload(fd,busyMsg){
+  $('#avNote').textContent=busyMsg;$('#avCreate').disabled=$('#avImport').disabled=true;
+  try{
+    const r=await fetch('/app/upload/avatar',{method:'POST',headers:{'X-Token':TOKEN},body:fd});
+    let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok)throw new Error((j&&j.error)||('HTTP '+r.status));
+    avApply(j);AV.woke=false;AV.cur='';avUpdate();
+    const n=(j.created||[]).map(a=>a.name).join(', ');
+    $('#avNote').textContent=(j.notes&&j.notes.length?j.notes.join(' · '):'');
+    snack((j.created||[]).length>1?'Importados: '+n:'Listo: '+n);
+  }catch(e){$('#avNote').textContent='';fail(e)}
+  $('#avCreate').disabled=$('#avImport').disabled=false;
+}
+$('#avImport').onclick=()=>$('#avFile').click();
+$('#avFile').onchange=e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  const fd=new FormData();fd.append('mode','import');fs.forEach(f=>fd.append('file',f,f.name));
+  if(!AV.bot)fd.append('use','bot');
+  avUpload(fd,'Importando '+fs.length+(fs.length===1?' archivo…':' archivos…'));
+};
+$('#avCreate').onclick=()=>{AV.pick=null;$('#avImg').click()};
+$('#avImg').onchange=e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;AV.pick=f;
+  const url=URL.createObjectURL(f);
+  dialog('Crear avatar animado',`<div class="avpick"><span class="av xl"><img src="${url}" alt=""></span><small>Se recorta en cuadrado y se anima en tu equipo con un movimiento para cada estado. No hace falta IA ni internet.</small></div>
+    <div class="field"><label for="avName">Nombre</label><input class="input" id="avName" maxlength="60" value="${esc(f.name.replace(/\.[^.]+$/,''))}"></div>
+    <div class="field"><label>Formato de los clips</label><div class="seg" id="avFmt"><button data-v="" class="on">Automático</button>${AV.ffmpeg?'<button data-v="mp4">MP4 (como Muse)</button>':''}<button data-v="gif">GIF</button></div>
+     <small>${AV.ffmpeg?'Automático = MP4 H.264, el formato de Muse.':'Sin ffmpeg los clips salen en GIF. Para MP4 instala ffmpeg (en Termux: pkg install ffmpeg).'}</small></div>
+    <label class="switchrow"><span>Usarlo para la IA</span><span class="sw"><input type="checkbox" id="avUseBot" checked><span></span></span></label>
+    <label class="switchrow"><span>Usarlo como mi avatar</span><span class="sw"><input type="checkbox" id="avUseMe"><span></span></span></label>
+    <label class="switchrow"><span>Poses distintas con IA (opcional)<small>Solo si quieres que cambie de postura en cada estado: FreeLLMAPI redibuja la imagen pensando, creando y celebrando. Tarda más y necesita internet.</small></span><span class="sw"><input type="checkbox" id="avAI"><span></span></span></label>
+    <div class="field hide" id="avStyleF"><label for="avStyle">Estilo (opcional, con IA)</label><input class="input" id="avStyle" placeholder="Por ejemplo: anime 3D, pixel art, dibujo animado"></div>`,
+    [['Cancelar','text',()=>URL.revokeObjectURL(url)],['Crear','filled',()=>{
+      const fd=new FormData();fd.append('mode','create');fd.append('file',AV.pick,AV.pick.name);
+      fd.append('name',$('#avName').value);fd.append('format',(($('#avFmt .on')||{}).dataset||{}).v||'');
+      const ai=$('#avAI').checked;if(ai){fd.append('ai','1');fd.append('style',$('#avStyle').value)}
+      if($('#avUseBot').checked)fd.append('use','bot');else if($('#avUseMe').checked)fd.append('use','user');
+      const me=$('#avUseMe').checked&&$('#avUseBot').checked;
+      URL.revokeObjectURL(url);
+      avUpload(fd,ai?'Creando con IA las poses y animándolas… puede tardar unos minutos':'Animando la imagen…').then(()=>{
+        if(me){const a=AV.list[AV.list.length-1];if(a)api('avatar',{what:'use',id:a.id,who:'user'}).then(avApply).catch(fail)}});
+    }]]);
+  $('#avFmt').onclick=ev=>{const b=ev.target.closest('button');if(b)$$('#avFmt button').forEach(x=>x.classList.toggle('on',x===b))};
+  $('#avAI').onchange=()=>$('#avStyleF').classList.toggle('hide',!$('#avAI').checked);
+};
+
 /* ---------- Arranque ---------- */
 if(!TOKEN){document.body.innerHTML='<div class="empty"><div class="logo">♾</div><h2>Abre Infinito desde su ventana</h2><p>Esta dirección necesita el enlace completo que muestra Infinito al arrancar.</p></div>'}
 else{
   history.replaceState(null,'',location.pathname);
-  S.stick=true;loadHistory();loadState();updateSend();
+  S.stick=true;loadAvatars();loadHistory();loadState();updateSend();
   setInterval(()=>{if(!document.hidden)loadState()},4000);
   // Si algo cambia la conversación desde fuera (otra ventana), la recargamos.
   setInterval(async()=>{if(document.hidden||busy())return;try{const h=await api('history');if(h.length!==S.hist.length){h.forEach(m=>{if(m.kind==='error')m.hint=hintFor(m.content)});S.hist=h;renderChat()}}catch(e){}},5000);

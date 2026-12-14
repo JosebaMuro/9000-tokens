@@ -1,0 +1,115 @@
+# Avatares animados (formato Meta Muse)
+
+Desde la 1.7.0 la IA (y tú, si quieres) puede tener un **avatar animado** que
+cambia según lo que está haciendo, como el de Muse, el asistente de Meta.
+
+## Cómo lo hace Meta
+
+En la app Muse de Meta eliges una imagen de referencia (una foto, un dibujo,
+un animal…), Muse te propone versiones y, al elegir una, **prepara solo la
+versión animada**. El avatar se guarda como:
+
+- una **imagen fija** en WebP (la «foto de perfil»);
+- un **clip de vídeo por estado**, en **MP4 H.264**, cuadrado (720×720),
+  de 5 a 8 segundos, que se repite en bucle;
+- a veces **variantes oscuras** para el modo noche.
+
+Los estados que usa Muse son:
+
+| Estado | Cuándo |
+| --- | --- |
+| `waking` | al abrir, una vez |
+| `idle` | en reposo |
+| `connecting` | conectando (usa el clip de `idle`) |
+| `working` | pensando la respuesta |
+| `waiting_for_subagents` | esperando a sus ayudantes (usa el de `working`) |
+| `making_something` | creando un archivo, una imagen… |
+| `milestone_level_up` | al terminar algo, una vez |
+
+Si falta el clip de un estado se usa otro (como hace Muse), y si no hay
+ninguno, la imagen fija. Meta no publica una función para exportar el
+avatar: los paquetes que circulan (por ejemplo en GitHub) son la imagen
+`.webp` y los `.mp4` descargados de la app, con nombres como `idle.mp4`,
+`making-something.mp4`, `milestone.mp4` o `idle-and-connecting.mp4`.
+
+Las videollamadas de Muse («Muse Realtime Avatar») son otra cosa: un modelo
+de IA genera el vídeo en directo (448×768, 25 fps) a partir de la imagen y la
+voz. Eso no se puede exportar ni hacer sin los servidores de Meta, así que
+Infinito usa los clips por estado.
+
+## El formato de Infinito («paquete Muse»)
+
+Cada avatar es una carpeta (`<configuración>/infinito/avatares/<id>/`) o un
+`.zip` exportado con:
+
+```
+avatar.json              manifiesto (format: "muse-avatar")
+avatar.webp | .png       imagen fija
+animations/idle.mp4      un clip por estado (.mp4, .webm, .gif…)
+animations/working.mp4
+animations/making-something.mp4
+animations/milestone-level-up.mp4
+animations/idle-dark.mp4 variantes oscuras (opcional)
+```
+
+`avatar.json`:
+
+```json
+{
+  "format": "muse-avatar",
+  "version": 1,
+  "name": "Mi avatar",
+  "still": "avatar.webp",
+  "states": { "idle": "animations/idle.mp4", "working": "animations/working.mp4" },
+  "dark": { "idle": "animations/idle-dark.mp4" }
+}
+```
+
+Al **importar** no hace falta el manifiesto: Infinito reconoce los estados por
+el nombre de cada archivo (también `idle-and-connecting`, `working-and-waiting`,
+`_dark`…) y un ZIP con varias carpetas de temas da un avatar por carpeta.
+
+## Crear un avatar desde una imagen
+
+**Sin IA (por defecto).** Infinito recorta la imagen en cuadrado y la anima en
+tu equipo con un movimiento distinto para cada estado: respira en reposo, se
+mece y salen puntos al pensar, chispas al crear, salto y confeti al terminar,
+satélites mientras espera. Los clips salen en **MP4 H.264 como los de Muse**
+si tienes ffmpeg (en Termux: `pkg install ffmpeg`; en Windows, ffmpeg en el
+PATH) y si no, en **GIF animado**. No necesita internet.
+
+**Con IA (opcional).** Solo si quieres que cambie de **postura** en cada
+estado: FreeLLMAPI redibuja la misma imagen pensando, creando y celebrando
+(edición de imagen de `/v1/images/generations`), y luego se anima igual. Con
+«estilo» también la redibuja en ese estilo (anime 3D, pixel art…). Si la IA
+falla en una pose, se usa la imagen original.
+
+## Dónde se usa
+
+- **GUI**: en Ajustes → Avatares animados creas, importas, exportas (.zip,
+  también a Descargas en el APK), borras y eliges el avatar de la IA y el
+  tuyo. En el chat el avatar de la IA va en la barra de arriba y en grande
+  abajo a la derecha (púlsalo para esconderlo o mostrarlo). Si el sistema
+  pide reducir el movimiento, se muestra la imagen fija.
+- **TUI**: una carita que cambia con el estado en la barra del chat y, con
+  `/avatar grande`, el propio clip dibujado con bloques de color (los GIF se
+  leen directamente; los MP4 necesitan ffmpeg).
+
+Comandos de la TUI:
+
+```
+/avatar                           lista
+/avatar crear RUTA [nombre] [ia] [gif|mp4] [estilo TEXTO]
+/avatar importar RUTA             .zip, carpeta o archivo
+/avatar usar ID [ia|yo]
+/avatar quitar [ia|yo]
+/avatar exportar ID               .zip en la carpeta de archivos
+/avatar borrar ID
+/avatar grande                    ver el clip en la barra
+```
+
+Fuentes: [Meta: Muse Realtime Avatar](https://alphasignal.ai/news/meta-s-muse-turns-any-portrait-into-a-real-time-talking-avatar),
+[estados del avatar de Muse](https://github.com/mowthow-works/muse-win-gadets/issues/10),
+[clips MP4 H.264 720×720 y respaldos](https://github.com/Uplift-Foundation/Orbweaver/pull/477),
+[paquetes de la comunidad](https://github.com/Kaliwinki/muse-avatars),
+[Muse Image API (WebP por defecto)](https://dev.meta.ai/docs/image-generation).

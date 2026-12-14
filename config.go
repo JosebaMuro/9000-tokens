@@ -45,6 +45,10 @@ type Config struct {
 	// sin tope: sigue hasta terminar (se para con Detener/Esc o si se atasca
 	// repitiendo la misma acción).
 	AgentMaxSteps int `json:"agent_max_pasos,omitempty"`
+	// AvatarBot y AvatarUser: avatares animados (paquetes Muse) de la IA y
+	// del usuario; vacío = sin avatar.
+	AvatarBot  string `json:"avatar_ia,omitempty"`
+	AvatarUser string `json:"avatar_usuario,omitempty"`
 
 	mu   sync.RWMutex
 	path string

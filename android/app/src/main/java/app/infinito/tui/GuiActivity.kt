@@ -19,6 +19,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -35,6 +37,8 @@ import java.net.URL
 /** La interfaz gráfica de Infinito a pantalla completa (servida por el propio binario). */
 class GuiActivity : Activity(), ServiceConnection {
 
+    companion object { private const val PICK_FILES = 41 }
+
     private lateinit var web: WebView
     private lateinit var overlay: LinearLayout
     private lateinit var status: TextView
@@ -44,6 +48,7 @@ class GuiActivity : Activity(), ServiceConnection {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var waiting = false
     private var loaded = false
+    private var fileCb: ValueCallback<Array<Uri>>? = null
 
     private val dark get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     private val bg get() = if (dark) 0xFF141218.toInt() else 0xFFFDF8FF.toInt()
@@ -68,6 +73,24 @@ class GuiActivity : Activity(), ServiceConnection {
                 settings.forceDark = WebSettings.FORCE_DARK_OFF
             }
             addJavascriptInterface(Bridge(), "Android")
+            // Elegir archivos (<input type=file>): importar o crear avatares.
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                    fileCb?.onReceiveValue(null)
+                    fileCb = cb
+                    val types = params.acceptTypes.orEmpty().filter { it.isNotBlank() }
+                    val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    i.type = if (types.isNotEmpty() && types.all { it.startsWith("image/") }) "image/*" else "*/*"
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    return try {
+                        startActivityForResult(Intent.createChooser(i, "Elegir archivo"), PICK_FILES)
+                        true
+                    } catch (e: Exception) {
+                        fileCb = null
+                        false
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val u = req.url
@@ -116,6 +139,18 @@ class GuiActivity : Activity(), ServiceConnection {
         val i = Intent(this, InfinitoService::class.java)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
         bindService(i, this, Context.BIND_AUTO_CREATE)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_FILES) { super.onActivityResult(requestCode, resultCode, data); return }
+        val cb = fileCb ?: return
+        fileCb = null
+        if (resultCode != RESULT_OK || data == null) { cb.onReceiveValue(null); return }
+        val uris = mutableListOf<Uri>()
+        data.clipData?.let { c -> for (k in 0 until c.itemCount) uris.add(c.getItemAt(k).uri) }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        cb.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()

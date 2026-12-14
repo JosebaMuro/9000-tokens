@@ -382,6 +382,14 @@ type model struct {
 	histLen   int
 	liveTool  *ToolEvent
 
+	// Avatar animado
+	avCache   *Avatar
+	avBig     bool
+	avFrame   int
+	avTicking bool
+	avStart   time.Time
+	avDone    time.Time
+
 	// Proyectos
 	projects  []ProjectInfo
 	pcursor   int
@@ -435,7 +443,8 @@ func newModel(cfg *Config, core *Core) *model {
 
 func (m *model) Init() tea.Cmd {
 	m.core.Boot()
-	return tea.Batch(m.refresh(), tick(), tea.SetWindowTitle("Infinito"), m.ta.Focus())
+	m.avStart = time.Now()
+	return tea.Batch(m.refresh(), tick(), tea.SetWindowTitle("Infinito"), m.ta.Focus(), m.avTickCmd())
 }
 
 func tick() tea.Cmd {
@@ -589,11 +598,24 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case chatEvMsg:
 		return m, m.onChatEvent(msg)
 
+	case avTickMsg:
+		return m, m.onAvTick()
+
+	case avatarDoneMsg:
+		if msg.err != nil {
+			m.setFlash("Avatar: " + short(msg.err.Error(), 200))
+		} else {
+			m.setFlash(msg.text)
+			m.avCache, m.avStart = nil, time.Now()
+		}
+		return m, m.avTickCmd()
+
 	case mediaDoneMsg:
 		if msg.err != nil {
 			m.setFlash("No se pudo generar: " + short(msg.err.Error(), 120))
 		} else {
 			m.setFlash("Listo. Lo tienes en Archivos y en " + filesDir())
+			m.avDone = time.Now()
 		}
 		m.renderChat()
 		return m, nil
