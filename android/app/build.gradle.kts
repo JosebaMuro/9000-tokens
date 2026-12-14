@@ -25,6 +25,28 @@ android {
         ndk { abiFilters += ((project.findProperty("abis") as String?) ?: "arm64-v8a").split(",") }
     }
 
+    buildFeatures { buildConfig = true }
+
+    // Dos apps con el mismo binario: la de siempre (chat, GUI y TUI) y el
+    // editor/generador de avatares animados, que se instala aparte.
+    flavorDimensions += "app"
+    productFlavors {
+        create("chat") {
+            dimension = "app"
+            buildConfigField("boolean", "AVATAR_EDITOR", "false")
+            buildConfigField("int", "GUI_PORT", "8686")
+            resValue("string", "app_name", "Infinito")
+        }
+        create("avatares") {
+            dimension = "app"
+            applicationId = "app.infinito.avatares"
+            buildConfigField("boolean", "AVATAR_EDITOR", "true")
+            // Otros puertos para poder usarla a la vez que la app principal.
+            buildConfigField("int", "GUI_PORT", "8687")
+            resValue("string", "app_name", "Infinito Avatares")
+        }
+    }
+
     signingConfigs {
         create("release") {
             val ks = System.getenv("ANDROID_KEYSTORE_FILE")

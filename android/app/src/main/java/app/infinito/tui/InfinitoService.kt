@@ -117,10 +117,19 @@ class InfinitoService : Service(), TerminalSessionClient {
             "INFINITO_ANDROID_APP=1",
             "INFINITO_OPEN_FILE=${openFile.absolutePath}",
             "INFINITO_CRASH_FILE=${File(filesDir, "crash.txt").absolutePath}",
-        ).toTypedArray()
+        ) + (if (BuildConfig.AVATAR_EDITOR) listOf(
+            // App de avatares: su propio FreeLLMAPI y su GUI en otros puertos.
+            "INFINITO_GUI_PORT=${BuildConfig.GUI_PORT}",
+            "INFINITO_FREELLMAPI_PORT=3002",
+        ) else emptyList())
+        val envArr = env.toTypedArray()
         watchOpenUrl(openFile)
-        val args = if (want == "gui") arrayOf("infinito", "gui", "--no-open") else arrayOf("infinito", "tui")
-        val s = TerminalSession(bin, home.absolutePath, args, env, 3000, this)
+        val args = when {
+            want == "gui" && BuildConfig.AVATAR_EDITOR -> arrayOf("infinito", "avatares", "--no-open")
+            want == "gui" -> arrayOf("infinito", "gui", "--no-open")
+            else -> arrayOf("infinito", "tui")
+        }
+        val s = TerminalSession(bin, home.absolutePath, args, envArr, 3000, this)
         session = s
         // La GUI no tiene pantalla de terminal: le damos un tamaño para que arranque.
         if (want == "gui") s.updateSize(100, 40, 10, 20)
@@ -129,7 +138,7 @@ class InfinitoService : Service(), TerminalSessionClient {
     }
 
     /** Puerto de la GUI según la configuración de Infinito. */
-    fun guiPort(): Int = runCatching {
+    fun guiPort(): Int = if (BuildConfig.AVATAR_EDITOR) BuildConfig.GUI_PORT else runCatching {
         org.json.JSONObject(File(filesDir, "config/config.json").readText()).optInt("gui_port", 8686)
     }.getOrDefault(8686).let { if (it in 1..65535) it else 8686 }
 
@@ -243,7 +252,7 @@ class InfinitoService : Service(), TerminalSessionClient {
             )
         }
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, ChooserActivity::class.java).putExtra("resume", true),
+            this, 0, Intent(this, if (BuildConfig.AVATAR_EDITOR) GuiActivity::class.java else ChooserActivity::class.java).putExtra("resume", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stop = PendingIntent.getService(

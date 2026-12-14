@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -14,7 +15,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.7.0"
+var version = "1.9.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -24,6 +25,8 @@ Uso:
   infinito gui             abre la interfaz gráfica en el navegador
   infinito gui --no-open   sirve la interfaz gráfica sin abrir el navegador
   infinito tui             abre la interfaz de terminal
+  infinito avatares        abre solo el editor de avatares animados (formato
+                           Meta Muse) [--no-open]
   infinito serve           solo arranca FreeLLMAPI (API en :3001), sin interfaz
   infinito install         instala Node y FreeLLMAPI desde el paquete incluido
   infinito tareas          lanza las tareas programadas por la IA sin interfaz
@@ -77,6 +80,14 @@ func main() {
 		runGUI(cfg, open)
 	case "tui", "terminal":
 		runTUI(cfg)
+	case "avatares", "avatar", "editor":
+		open := true
+		for _, a := range args[1:] {
+			if strings.TrimLeft(a, "-") == "no-open" {
+				open = false
+			}
+		}
+		runAvatarEditor(cfg, open)
 	case "serve", "server":
 		runServe(cfg)
 	case "install":
@@ -169,6 +180,35 @@ func runGUI(cfg *Config, open bool) {
 		}
 	}
 	fmt.Println("Deja esta ventana abierta mientras usas Infinito. Ctrl+C para salir.")
+	done := make(chan struct{})
+	onExit(apps, func() { close(done) })
+	<-done
+	srv.Stop()
+}
+
+// runAvatarEditor abre solo el editor de avatares: la misma GUI y el mismo
+// motor, sin el chat. FreeLLMAPI no se arranca hasta que se pide la IA.
+func runAvatarEditor(cfg *Config, open bool) {
+	apps := NewAppManager(cfg)
+	core := NewCore(cfg, apps)
+	srv := NewGUIServer(cfg, core)
+	srv.Editor = true
+	srv.Port = cfg.GUIPort + 1
+	if p, err := strconv.Atoi(os.Getenv("INFINITO_GUI_PORT")); err == nil && p > 0 && p < 65536 {
+		srv.Port = p
+	}
+	url, err := srv.Start()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "No pude abrir el puerto del editor de avatares:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Infinito %s: editor de avatares en %s\n", version, url)
+	if open {
+		if err := openURL(url); err != nil {
+			fmt.Println("Ábrelo en tu navegador:", url)
+		}
+	}
+	fmt.Println("Deja esta ventana abierta mientras lo usas. Ctrl+C para salir.")
 	done := make(chan struct{})
 	onExit(apps, func() { close(done) })
 	<-done

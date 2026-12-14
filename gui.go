@@ -26,6 +26,17 @@ type GUIServer struct {
 	core  *Core
 	token string
 	srv   *http.Server
+	// Editor: solo el editor de avatares («infinito avatares», APK de avatares).
+	Editor bool
+	// Port: puerto propio (0 = el de la configuración).
+	Port int
+}
+
+func (g *GUIServer) port() int {
+	if g.Port > 0 {
+		return g.Port
+	}
+	return g.cfg.GUIPort
 }
 
 func NewGUIServer(cfg *Config, core *Core) *GUIServer {
@@ -38,7 +49,7 @@ func NewGUIServer(cfg *Config, core *Core) *GUIServer {
 
 // Start escucha en 127.0.0.1 y devuelve la URL que hay que abrir.
 func (g *GUIServer) Start() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:"+itoa(g.cfg.GUIPort))
+	ln, err := net.Listen("tcp", "127.0.0.1:"+itoa(g.port()))
 	if err != nil {
 		return "", err
 	}
@@ -58,7 +69,11 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
-	return g.cfg.guiURL() + "/app/#t=" + g.token, nil
+	u := "http://127.0.0.1:" + itoa(g.port()) + "/app/#t=" + g.token
+	if g.Editor {
+		u += "&editor=1"
+	}
+	return u, nil
 }
 
 func (g *GUIServer) Stop() {
@@ -204,7 +219,9 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 	switch what {
 	case "state":
 		go c.Refresh()
-		writeJSON(w, c.Status())
+		st := c.Status()
+		st.Editor = g.Editor
+		writeJSON(w, st)
 	case "history":
 		h := c.History()
 		if h == nil {
@@ -259,6 +276,24 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			err = c.UseAvatar(in.ID, in.Who)
 		case "rename":
 			err = RenameAvatar(in.ID, in.Name)
+		case "removeclip":
+			err = RemoveAvatarClip(in.ID, in.Kind, in.Files)
+		case "reanimate":
+			var st []string
+			if in.Kind != "" {
+				st = []string{in.Kind}
+			}
+			var notes []string
+			notes, err = c.ReanimateAvatar(r.Context(), in.ID, st, AvatarCreateOpts{Format: in.Level, AI: in.Answer == "ia"})
+			if err == nil {
+				res := avatarsJSON(c)
+				if notes == nil {
+					notes = []string{}
+				}
+				res["notes"] = notes
+				writeJSON(w, res)
+				return
+			}
 		case "delete":
 			if err = DeleteAvatar(in.ID); err == nil {
 				if b, u := c.avatarIDs(); b == in.ID || u == in.ID {
@@ -622,6 +657,18 @@ func (g *GUIServer) uploadAvatar(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.FormValue("name"))
 	res := avatarsJSON(g.core)
 	switch r.FormValue("mode") {
+	case "clip":
+		if err := SetAvatarClip(r.FormValue("id"), r.FormValue("state"), r.FormValue("dark") == "1", order[0], files[order[0]]); err != nil {
+			writeErr(w, err)
+			return
+		}
+		res = avatarsJSON(g.core)
+	case "still":
+		if err := SetAvatarStill(r.FormValue("id"), order[0], files[order[0]]); err != nil {
+			writeErr(w, err)
+			return
+		}
+		res = avatarsJSON(g.core)
 	case "create":
 		a, notes, err := g.core.CreateAvatarFromImage(r.Context(), files[order[0]], AvatarCreateOpts{
 			Name: name, AI: r.FormValue("ai") == "1", Style: r.FormValue("style"), Format: r.FormValue("format")})

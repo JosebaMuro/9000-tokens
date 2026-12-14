@@ -522,66 +522,33 @@ func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.
 
 // CreateAvatarFromImage crea un avatar animado (paquete Muse) desde una imagen.
 func (c *Core) CreateAvatarFromImage(ctx context.Context, img []byte, o AvatarCreateOpts) (*Avatar, []string, error) {
-	say := func(s string) {
-		if o.Progress != nil {
-			o.Progress(s)
-		}
-	}
 	src, err := decodeImage(img)
 	if err != nil {
 		return nil, nil, err
 	}
-	var notes []string
 	name := strings.TrimSpace(o.Name)
 	if name == "" {
 		name = "Mi avatar"
 	}
-	// Poses por estado: por defecto, la misma imagen en todos.
-	poses := map[string]image.Image{}
-	source := "creado en local (sin IA)"
-	if o.AI {
-		source = "creado con poses de IA (FreeLLMAPI)"
-		if strings.TrimSpace(o.Style) != "" {
-			say("La IA está redibujando la imagen en el estilo pedido…")
-			if s, err := c.aiEditImage(ctx, img, "Redraw this exact character as an avatar portrait in this style: "+o.Style+". Keep the identity, centered, head and shoulders, plain simple background."); err != nil {
-				notes = append(notes, "Estilo con IA: "+err.Error()+" (uso la imagen original)")
-			} else {
-				src = s
-				img, _ = pngBytes(s)
-			}
+	var notes []string
+	if o.AI && strings.TrimSpace(o.Style) != "" {
+		if err := c.ensureFreeLLMAPI(ctx, o.Progress); err != nil {
+			return nil, nil, err
 		}
-		for _, st := range []string{"working", "making_something", "milestone_level_up"} {
-			say("La IA está creando la pose «" + avatarStateLabel[st] + "»…")
-			p, err := c.aiEditImage(ctx, img, aiPosePrompt[st])
-			if err != nil {
-				if ctx.Err() != nil {
-					return nil, nil, ctx.Err()
-				}
-				notes = append(notes, "Pose «"+avatarStateLabel[st]+"» con IA: "+err.Error()+" (uso la imagen original)")
-				continue
-			}
-			poses[st] = p
+		o.say("La IA está redibujando la imagen en el estilo pedido…")
+		if s, err := c.aiEditImage(ctx, img, "Redraw this exact character as an avatar portrait in this style: "+o.Style+". Keep the identity, centered, head and shoulders, plain simple background."); err != nil {
+			notes = append(notes, "Estilo con IA: "+err.Error()+" (uso la imagen original)")
+		} else {
+			src = s
 		}
-	}
-	format := o.Format
-	ff := ffmpegPath()
-	if format == "" {
-		format = "gif"
-		if ff != "" {
-			format = "mp4"
-		}
-	}
-	if format == "mp4" && ff == "" {
-		return nil, nil, errors.New("para MP4 hace falta ffmpeg (en Termux: pkg install ffmpeg); elige GIF")
-	}
-	size, fps := 480, 25
-	if format == "gif" {
-		size, fps = 320, 15
 	}
 	if err := os.MkdirAll(avatarsDir(), 0o755); err != nil {
 		return nil, nil, err
 	}
-	a := &Avatar{ID: newAvatarID(name), Name: short(name, 60), States: map[string]string{}, Source: source, Created: time.Now()}
+	a := &Avatar{ID: newAvatarID(name), Name: short(name, 60), States: map[string]string{}, Source: "creado en local (sin IA)", Created: time.Now()}
+	if o.AI {
+		a.Source = "creado con poses de IA (FreeLLMAPI)"
+	}
 	dir := filepath.Join(avatarsDir(), a.ID)
 	if err := os.MkdirAll(filepath.Join(dir, "animations"), 0o755); err != nil {
 		return nil, nil, err
@@ -592,56 +559,341 @@ func (c *Core) CreateAvatarFromImage(ctx context.Context, img []byte, o AvatarCr
 			_ = os.RemoveAll(dir)
 		}
 	}()
-	still := squareBase(src, 720)
-	if err := writePNG(filepath.Join(dir, "avatar.png"), still); err != nil {
+	if err := writePNG(filepath.Join(dir, "avatar.png"), squareBase(src, 720)); err != nil {
 		return nil, nil, err
 	}
 	a.Still = "avatar.png"
-	bases := map[string]*image.RGBA{}
-	baseFor := func(st string) *image.RGBA {
-		im := src
-		if p, ok := poses[st]; ok {
-			im = p
-		}
-		key := fmt.Sprintf("%p", im)
-		if b, ok := bases[key]; ok {
-			return b
-		}
-		b := squareBase(im, size)
-		featherEdges(b)
-		bases[key] = b
-		return b
-	}
-	bg := borderColor(squareBase(src, 128))
-	accent := color.RGBA{0x5b, 0x3f, 0xd6, 255}
-	for _, st := range clipStates {
-		if ctx.Err() != nil {
-			return nil, nil, ctx.Err()
-		}
-		say("Animando «" + avatarStateLabel[st] + "»…")
-		frames := renderClip(baseFor(st), st, size, fps, bg, accent)
-		rel := "animations/" + strings.ReplaceAll(st, "_", "-") + "." + format
-		out := filepath.Join(dir, filepath.FromSlash(rel))
-		if format == "mp4" {
-			if err := encodeMP4(ff, frames, fps, out); err != nil {
-				return nil, nil, err
-			}
-		} else {
-			b, err := encodeGIF(frames, fps)
-			if err != nil {
-				return nil, nil, err
-			}
-			if err := os.WriteFile(out, b, 0o644); err != nil {
-				return nil, nil, err
-			}
-		}
-		a.States[st] = rel
+	n, err := c.animateStates(ctx, a, src, clipStates, o)
+	notes = append(notes, n...)
+	if err != nil {
+		return nil, nil, err
 	}
 	if err := a.save(); err != nil {
 		return nil, nil, err
 	}
 	ok = true
 	return a, notes, nil
+}
+
+func (o AvatarCreateOpts) say(s string) {
+	if o.Progress != nil {
+		o.Progress(s)
+	}
+}
+
+// animateStates crea (o rehace) los clips de los estados pedidos a partir de
+// src. Con o.AI, la IA dibuja antes la pose de los estados que la tienen.
+func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, states []string, o AvatarCreateOpts) ([]string, error) {
+	var notes []string
+	format := o.Format
+	ff := ffmpegPath()
+	if format == "" {
+		format = "gif"
+		if ff != "" {
+			format = "mp4"
+		}
+	}
+	if format != "mp4" && format != "gif" {
+		return nil, errors.New("formato no válido: usa mp4 o gif")
+	}
+	if format == "mp4" && ff == "" {
+		return nil, errors.New("para MP4 hace falta ffmpeg (en Termux: pkg install ffmpeg); elige GIF")
+	}
+	poses := map[string]image.Image{}
+	if o.AI {
+		var srcPNG []byte
+		for _, st := range states {
+			prompt, ok := aiPosePrompt[st]
+			if !ok {
+				continue
+			}
+			if srcPNG == nil {
+				if err := c.ensureFreeLLMAPI(ctx, o.Progress); err != nil {
+					return nil, err
+				}
+				srcPNG, _ = pngBytes(squareBase(src, 768))
+			}
+			o.say("La IA está creando la pose «" + avatarStateLabel[st] + "»…")
+			p, err := c.aiEditImage(ctx, srcPNG, prompt)
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				notes = append(notes, "Pose «"+avatarStateLabel[st]+"» con IA: "+err.Error()+" (uso la imagen original)")
+				continue
+			}
+			poses[st] = p
+		}
+	}
+	size, fps := 480, 25
+	if format == "gif" {
+		size, fps = 320, 15
+	}
+	dir := filepath.Join(avatarsDir(), a.ID)
+	if err := os.MkdirAll(filepath.Join(dir, "animations"), 0o755); err != nil {
+		return nil, err
+	}
+	var plain *image.RGBA
+	bg := borderColor(squareBase(src, 128))
+	accent := color.RGBA{0x5b, 0x3f, 0xd6, 255}
+	for _, st := range states {
+		if _, ok := motions[st]; !ok {
+			continue
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		o.say("Animando «" + avatarStateLabel[st] + "»…")
+		var base *image.RGBA
+		if p, ok := poses[st]; ok {
+			base = squareBase(p, size)
+			featherEdges(base)
+		} else {
+			if plain == nil {
+				plain = squareBase(src, size)
+				featherEdges(plain)
+			}
+			base = plain
+		}
+		frames := renderClip(base, st, size, fps, bg, accent)
+		rel := "animations/" + strings.ReplaceAll(st, "_", "-") + "." + format
+		out := filepath.Join(dir, filepath.FromSlash(rel))
+		if format == "mp4" {
+			if err := encodeMP4(ff, frames, fps, out+".tmp.mp4"); err != nil {
+				return nil, err
+			}
+		} else {
+			b, err := encodeGIF(frames, fps)
+			if err != nil {
+				return nil, err
+			}
+			if err := os.WriteFile(out+".tmp.mp4", b, 0o644); err != nil {
+				return nil, err
+			}
+		}
+		if old := a.States[st]; old != "" && old != rel {
+			_ = removeIfUnused(a, old, st)
+		}
+		if err := os.Rename(out+".tmp.mp4", out); err != nil {
+			return nil, err
+		}
+		a.States[st] = rel
+	}
+	return notes, nil
+}
+
+// ---------- Editor ----------
+
+// stillImage carga la imagen fija del avatar (o, si no se puede leer, el
+// primer fotograma del clip idle).
+func stillImage(a *Avatar) (image.Image, error) {
+	for _, rel := range []string{a.Still, a.Clip("idle", false)} {
+		if rel == "" {
+			continue
+		}
+		p, err := AvatarFile(a.ID, rel)
+		if err != nil {
+			continue
+		}
+		if b, err := os.ReadFile(p); err == nil {
+			if im, err := decodeImage(b); err == nil {
+				return im, nil
+			}
+		}
+		if l := clipImagesSize(p, 1, 720); len(l) > 0 {
+			return l[0], nil
+		}
+	}
+	return nil, errors.New("no puedo leer la imagen de este avatar: cámbiala por una PNG, JPG o WebP")
+}
+
+// ReanimateAvatar rehace en local (o con poses de IA) los clips de unos estados
+// a partir de la imagen fija. states vacío = todos.
+func (c *Core) ReanimateAvatar(ctx context.Context, id string, states []string, o AvatarCreateOpts) ([]string, error) {
+	a, err := LoadAvatar(id)
+	if err != nil {
+		return nil, err
+	}
+	if len(states) == 0 {
+		states = clipStates
+	}
+	for _, s := range states {
+		if _, ok := motions[s]; !ok {
+			return nil, fmt.Errorf("estado desconocido: %s", s)
+		}
+	}
+	src, err := stillImage(a)
+	if err != nil {
+		return nil, err
+	}
+	notes, err := c.animateStates(ctx, a, src, states, o)
+	if err != nil {
+		return nil, err
+	}
+	return notes, a.save()
+}
+
+// SetAvatarClip pone un archivo propio como clip de un estado (dark = variante oscura).
+func SetAvatarClip(id, state string, dark bool, name string, data []byte) error {
+	a, err := LoadAvatar(id)
+	if err != nil {
+		return err
+	}
+	if !contains(avatarStates, state) {
+		return fmt.Errorf("estado desconocido: %s", state)
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	if !clipExts[ext] && !imageExts[ext] {
+		return errors.New("usa un vídeo (.mp4, .webm) o una imagen animada (.gif, .webp)")
+	}
+	rel := "animations/" + strings.ReplaceAll(state, "_", "-")
+	m := a.States
+	if dark {
+		rel += "-dark"
+		if a.Dark == nil {
+			a.Dark = map[string]string{}
+		}
+		m = a.Dark
+	}
+	rel += ext
+	p, _ := AvatarFile(id, rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	if old := m[state]; old != "" && old != rel {
+		m[state] = ""
+		_ = removeIfUnused(a, old, "")
+	}
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		return err
+	}
+	m[state] = rel
+	return a.save()
+}
+
+// RemoveAvatarClip quita el clip de un estado (pasa a usar el de respaldo).
+func RemoveAvatarClip(id, state string, dark bool) error {
+	a, err := LoadAvatar(id)
+	if err != nil {
+		return err
+	}
+	m := a.States
+	if dark {
+		m = a.Dark
+	}
+	old := m[state]
+	if old == "" {
+		return nil
+	}
+	delete(m, state)
+	_ = removeIfUnused(a, old, "")
+	return a.save()
+}
+
+// SetAvatarStill cambia la imagen fija.
+func SetAvatarStill(id, name string, data []byte) error {
+	a, err := LoadAvatar(id)
+	if err != nil {
+		return err
+	}
+	im, err := decodeImage(data)
+	if err != nil {
+		return err
+	}
+	p, _ := AvatarFile(id, "avatar.png")
+	if err := writePNG(p+".tmp", squareBase(im, 720)); err != nil {
+		return err
+	}
+	if a.Still != "" && a.Still != "avatar.png" {
+		old := a.Still
+		a.Still = ""
+		_ = removeIfUnused(a, old, "")
+	}
+	if err := os.Rename(p+".tmp", p); err != nil {
+		return err
+	}
+	a.Still = "avatar.png"
+	_ = name
+	return a.save()
+}
+
+// removeIfUnused borra un archivo del avatar si ningún otro estado lo usa.
+func removeIfUnused(a *Avatar, rel, except string) error {
+	if a.Still == rel {
+		return nil
+	}
+	for s, f := range a.States {
+		if f == rel && s != except {
+			return nil
+		}
+	}
+	for _, f := range a.Dark {
+		if f == rel {
+			return nil
+		}
+	}
+	p, err := AvatarFile(a.ID, rel)
+	if err != nil {
+		return err
+	}
+	return os.Remove(p)
+}
+
+// ensureFreeLLMAPI instala (si hace falta) y arranca FreeLLMAPI para usar la IA.
+func (c *Core) ensureFreeLLMAPI(ctx context.Context, progress func(string)) error {
+	say := func(s string) {
+		if progress != nil {
+			progress(s)
+		}
+	}
+	base, key := c.endpoint()
+	quick := func() bool {
+		cx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+		_, err := listModels(cx, base, key)
+		return err == nil
+	}
+	if quick() {
+		return nil
+	}
+	if c.apps == nil {
+		return errors.New("FreeLLMAPI no responde")
+	}
+	if !c.apps.Installed("freellmapi") {
+		if !hasPack() {
+			return errors.New("FreeLLMAPI no está instalado y esta versión no lo lleva dentro: usa la versión completa o crea el avatar sin IA")
+		}
+		say("Instalando FreeLLMAPI (solo la primera vez)…")
+		c.Install()
+	}
+	deadline := time.Now().Add(6 * time.Minute)
+	started := false
+	for time.Now().Before(deadline) {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		c.mu.Lock()
+		installing, ierr := c.installing, c.installErr
+		c.mu.Unlock()
+		if ierr != "" {
+			return errors.New("no se pudo instalar FreeLLMAPI: " + ierr)
+		}
+		if !installing {
+			if !c.apps.Running("freellmapi") && !started {
+				say("Arrancando FreeLLMAPI…")
+				if err := c.apps.Start("freellmapi"); err != nil {
+					return err
+				}
+				started = true
+			}
+			base, key = c.endpoint() // la clave se rellena al arrancar
+			if quick() {
+				return nil
+			}
+		}
+		time.Sleep(2 * time.Second)
+	}
+	return errors.New("FreeLLMAPI no arrancó a tiempo")
 }
 
 var aiPosePrompt = map[string]string{
