@@ -27,12 +27,17 @@ Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 - Todo en **Proyectos → Ordenador de la IA** (GUI) y con `/aislamiento`,
   `/entornos`, `/procesos`, `/instantaneas`, `/deshacer`, `/memoria` y
   `/historial` (TUI). Guía: «El ordenador de la IA, a fondo».
-- **Infinito Avatares 1.10.0.a**:
-  - Icono propio (el rostro de la imagen que eligió Joseba) en el APK, el
-    MSI y el editor.
+- **Avatares, en las dos apps** (Infinito 1.10.0 e Infinito Avatares
+  1.10.0.a, que comparten el código):
   - Escenas, situaciones, estados de ánimo y sentimientos propios en el
-    editor (sin IA o con una pose dibujada por la IA). En el chat, el avatar
-    los reproduce cuando la conversación dice sus palabras clave.
+    editor (en Infinito: Ajustes → Abrir el editor), sin IA o con una pose
+    dibujada por la IA. En el chat, el avatar los reproduce cuando la
+    conversación dice sus palabras clave.
+  - Al añadir una situación, escena o estado de ánimo, campo «Acción a
+    representar (prompt)»: la IA dibuja la pose haciendo esa acción y, sin
+    IA, ayuda a elegir el movimiento.
+- **Solo en Infinito Avatares 1.10.0.a**: icono propio (el rostro de la
+  imagen que eligió Joseba) en el APK, el MSI y el editor.
 - **Versiones**: Infinito **1.10.0** e Infinito Avatares **1.10.0.a**.
 - **Código fuente** de las dos apps en la release:
   `infinito-1.10.0-codigo-fuente.tar.gz`/`.zip` e
