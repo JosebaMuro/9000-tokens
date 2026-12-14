@@ -103,12 +103,16 @@ editor, abajo del todo, está «Escenas, situaciones y estados de ánimo»:
 1. Elige el **tipo**: estado de ánimo, sentimiento, situación o escena.
 2. Ponle un **nombre** («Alegre», «Nostalgia», «En la playa»…) y, si quieres,
    una **descripción** de lo que quieres ver.
-3. El **movimiento** se elige solo según la descripción (alegría, tristeza,
+3. Escribe la **acción a representar** (el prompt): qué hace el avatar,
+   por ejemplo «saluda con la mano mientras sonríe» o «sopla las velas de
+   una tarta». En situaciones y escenas es lo principal; en estados de ánimo
+   y sentimientos es opcional. Con IA se dibuja la pose haciendo esa acción.
+4. El **movimiento** se elige solo según la descripción (alegría, tristeza,
    enfado, sorpresa, calma, amor, miedo, orgullo, cansancio, fiesta,
    pensativo o escena), o lo eliges tú.
-4. Escribe las **palabras clave** que lo activan en el chat (el nombre ya
+5. Escribe las **palabras clave** que lo activan en el chat (el nombre ya
    cuenta).
-5. Pulsa **Crear** (se anima en tu equipo, sin IA) o **Crear con IA** (la IA
+6. Pulsa **Crear** (se anima en tu equipo, sin IA) o **Crear con IA** (la IA
    dibuja antes una pose con esa emoción o en esa escena; necesita internet).
 
 Cada uno se puede rehacer, editar o borrar. Van dentro del paquete al

@@ -1335,7 +1335,7 @@ function renderEditor(){
      <h3 style="margin:18px 0 4px;font-weight:400">Escenas, situaciones y estados de ánimo</h3>
      <small>Añade los tuyos: un estado de ánimo, un sentimiento, una situación o una escena. Se animan en tu equipo con el movimiento que mejor encaja con la descripción; con IA, además se dibuja una pose nueva. En el chat se reproducen cuando la conversación dice alguna de sus palabras clave.</small>
      <div>${(a.custom_states||[]).map(c=>{const st='x-'+c.id,mv=(AV.motions.find(m=>m.id===c.motion)||{}).label||c.motion;
-       return `<div class="strow${st===AV.prev?' on':''}"><span class="av" data-edprev="${esc(st)}">${avInner(a,st,true)}</span><div><b>${esc(c.name)}</b><small>${esc(AV.kinds[c.kind]||c.kind)} · ${esc(mv)}${c.pose?' · pose de IA':''}${c.description?' · '+esc(c.description):''}${(c.triggers||[]).length?' · palabras: '+esc(c.triggers.join(', ')):''}</small></div>
+       return `<div class="strow${st===AV.prev?' on':''}"><span class="av" data-edprev="${esc(st)}">${avInner(a,st,true)}</span><div><b>${esc(c.name)}</b><small>${esc(AV.kinds[c.kind]||c.kind)} · ${esc(mv)}${c.pose?' · pose de IA':''}${c.description?' · '+esc(c.description):''}${c.action?' · acción: '+esc(c.action):''}${(c.triggers||[]).length?' · palabras: '+esc(c.triggers.join(', ')):''}</small></div>
         <button class="ib" title="Rehacer (sin IA)" data-edcx="${esc(c.id)}">${icon('i-refresh')}</button>
         <button class="ib" title="Editar" data-edce="${esc(c.id)}">${icon('i-edit')}</button>
         <button class="ib" title="Borrar" data-edcd="${esc(c.id)}">${icon('i-delete')}</button></div>`}).join('')}</div>
@@ -1344,6 +1344,7 @@ function renderEditor(){
       <div class="field"><label>Tipo</label><div class="seg" id="edCKind">${Object.entries(AV.kinds).map(([k,v])=>`<button data-v="${k}"${k===(AV.cKind||'animo')?' class="on"':''}>${esc(v)}</button>`).join('')}</div></div>
       <div class="field"><label for="edCName">Nombre</label><input id="edCName" maxlength="60" placeholder="Alegre, Nostalgia, En la playa, Celebrando un cumpleaños…"></div>
       <div class="field"><label for="edCDesc">Descripción (qué quieres ver)</label><textarea id="edCDesc" rows="2" maxlength="400" placeholder="Sonríe con los ojos cerrados, muy contento · Mira al mar al atardecer…"></textarea></div>
+      <div class="field"><label for="edCAction" id="edCActionL">${(AV.cKind||'animo')==='situacion'||(AV.cKind||'animo')==='escena'?'Acción a representar (prompt)':'Acción a representar (prompt, opcional)'}</label><textarea id="edCAction" rows="3" maxlength="600" placeholder="Qué hace el avatar: saluda con la mano mientras sonríe · sopla las velas de una tarta · escribe en un portátil con prisa…"></textarea><small>Con «Crear con IA» se dibuja la pose haciendo esta acción; sin IA, la acción ayuda a elegir el movimiento.</small></div>
       <div class="field"><label for="edCMotion">Movimiento</label><select id="edCMotion"><option value="auto">Automático (según la descripción)</option>${AV.motions.map(m=>`<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('')}</select></div>
       <div class="field"><label for="edCTrig">Palabras clave para el chat (separadas por comas)</label><input id="edCTrig" placeholder="feliz, genial, enhorabuena"><small>El nombre también cuenta como palabra clave.</small></div>
       <div class="row"><button class="btn filled" data-edcgo="">${icon('i-add')}<span id="edCGoTxt">Crear</span></button><button class="btn tonal" data-edcgo="ia">${icon('i-image')}Crear con IA</button><button class="btn text hide" id="edCCancel">Cancelar</button></div>
@@ -1376,17 +1377,18 @@ document.addEventListener('click',async e=>{
   const rm=e.target.closest('[data-edrm]');
   if(rm&&a){if(!rm.classList.contains('sure')){rm.classList.add('sure');snack('Pulsa otra vez para quitar este clip');setTimeout(()=>rm.classList.remove('sure'),4000);return}
     try{avApply(await api('avatar',{what:'removeclip',id:a.id,kind:rm.dataset.edrm}));snack('Clip quitado')}catch(err){fail(err)}return}
-  const ck=e.target.closest('#edCKind button');if(ck){AV.cKind=ck.dataset.v;$$('#edCKind button').forEach(x=>x.classList.toggle('on',x===ck));return}
+  const ck=e.target.closest('#edCKind button');if(ck){AV.cKind=ck.dataset.v;$$('#edCKind button').forEach(x=>x.classList.toggle('on',x===ck));
+    const al=$('#edCActionL');if(al)al.textContent=AV.cKind==='situacion'||AV.cKind==='escena'?'Acción a representar (prompt)':'Acción a representar (prompt, opcional)';return}
   const cx=e.target.closest('[data-edcx]');if(cx&&a){edCustom(a.id,{id:cx.dataset.edcx},false);return}
   const ce=e.target.closest('[data-edce]');if(ce&&a){const c=(a.custom_states||[]).find(x=>x.id===ce.dataset.edce);if(!c)return;
-    $('#edCId').value=c.id;$('#edCName').value=c.name;$('#edCDesc').value=c.description||'';$('#edCMotion').value=c.motion||'auto';$('#edCTrig').value=(c.triggers||[]).join(', ');
+    $('#edCId').value=c.id;$('#edCName').value=c.name;$('#edCDesc').value=c.description||'';$('#edCAction').value=c.action||'';$('#edCMotion').value=c.motion||'auto';$('#edCTrig').value=(c.triggers||[]).join(', ');
     AV.cKind=c.kind;$$('#edCKind button').forEach(x=>x.classList.toggle('on',x.dataset.v===c.kind));$('#edCGoTxt').textContent='Guardar y rehacer';$('#edCCancel').classList.remove('hide');$('#edCForm').scrollIntoView({behavior:'smooth',block:'nearest'});return}
   if(e.target.closest('#edCCancel')){renderEditor();return}
   const cd=e.target.closest('[data-edcd]');
   if(cd&&a){if(!cd.classList.contains('sure')){cd.classList.add('sure');snack('Pulsa otra vez para borrar este estado');setTimeout(()=>cd.classList.remove('sure'),4000);return}
     try{avApply(await api('avatar',{what:'delcustom',id:a.id,kind:cd.dataset.edcd}));snack('Estado borrado')}catch(err){fail(err)}return}
   const cg=e.target.closest('[data-edcgo]');if(cg&&a){
-    const spec={id:$('#edCId').value,name:$('#edCName').value.trim(),kind:AV.cKind||'animo',description:$('#edCDesc').value.trim(),motion:$('#edCMotion').value,triggers:$('#edCTrig').value.split(',').map(x=>x.trim()).filter(Boolean)};
+    const spec={id:$('#edCId').value,name:$('#edCName').value.trim(),kind:AV.cKind||'animo',description:$('#edCDesc').value.trim(),action:$('#edCAction').value.trim(),motion:$('#edCMotion').value,triggers:$('#edCTrig').value.split(',').map(x=>x.trim()).filter(Boolean)};
     if(!spec.id&&!spec.name){snack('Ponle un nombre');$('#edCName').focus();return}
     edCustom(a.id,spec,cg.dataset.edcgo==='ia');return}
   const b=e.target.closest('[data-ed]');if(!b||!a||!b.closest('#edPanel'))return;
