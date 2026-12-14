@@ -26,6 +26,9 @@ TOK=$(adb shell "run-as $PKG cat /proc/$PID/environ" | tr '\0' '\n' | grep INFIN
 ST=$(curl -s -m 5 -H "X-Token: $TOK" http://127.0.0.1:18687/app/api/state)
 echo "estado: $ST" | tee shots/av-estado.txt
 echo "$ST" | grep -q '"editor":true' || { echo "FALLO: no está en modo editor"; ok=0; }
+AVV=$(sed -n 's/^var avatarVersion = "\(.*\)"/\1/p' avatar.go)
+echo "$ST" | grep -q "\"version\":\"$AVV\"" || { echo "FALLO: el editor no dice la versión $AVV de Infinito Avatares"; ok=0; }
+adb shell dumpsys package app.infinito.avatares | grep -q "versionName=$AVV" || { echo "FALLO: el APK de avatares no tiene versionName=$AVV"; ok=0; }
 
 # Imagen de prueba (PNG hecho sin dependencias).
 python3 - shots/cara.png <<'PY'
