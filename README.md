@@ -28,6 +28,12 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
   (Chrome/Edge), correo (leer y enviar), secretos, documentos (PDF, Word,
   Excel…), comprimidos, código, git y más. `infinito tareas` las deja
   funcionando sin interfaz. Guía: [guias/07-automatizacion.md](guias/07-automatizacion.md).
+- **Avatares animados como los de Meta Muse** (1.7.0): imagen fija y un clip
+  por estado (en reposo, pensando, creando algo, ¡hecho!…) que cambia según
+  lo que hace la IA. Importa y exporta paquetes Muse (.webp + .mp4, o .zip) y
+  crea uno desde cualquier imagen, animado en tu equipo sin IA (MP4 con
+  ffmpeg o GIF). La IA de FreeLLMAPI solo si quieres poses distintas.
+  Guía: [guias/08-avatares.md](guias/08-avatares.md).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>

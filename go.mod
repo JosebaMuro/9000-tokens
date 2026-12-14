@@ -15,6 +15,7 @@ require (
 	github.com/ledongthuc/pdf v0.0.0-20261209143936-5d80f2d4399e
 	github.com/lrstanley/bubblezone v0.0.0-20250315020633-c249a3fe1231
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261123192653-4dc4fb521066
+	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 )

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -145,7 +146,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos · /avatar"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -186,6 +187,8 @@ func (m *model) chatAction(what, arg string) tea.Cmd {
 		return m.approve(arg)
 	case "project":
 		return m.switchTab(tabProjects)
+	case "avatar":
+		return m.avatarCommand("grande")
 	case "export":
 		n, err := m.core.ExportChat()
 		if err != nil {
@@ -334,6 +337,8 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		m.setFlash("Instrucciones del chat actualizadas")
 	case "/nuevo", "/new", "/clear":
 		return m.newChat()
+	case "/avatar", "/avatares", "/avatars":
+		return m.avatarCommand(rest)
 	case "/archivos", "/files":
 		return m.switchTab(tabFiles)
 	case "/proyecto", "/project", "/proyectos", "/projects":
@@ -453,6 +458,9 @@ func (m *model) onChatEvent(msg chatEvMsg) tea.Cmd {
 	if msg.ch == nil {
 		m.liveTool = nil
 		// El canal se cerró: Core ya guardó la respuesta.
+		if m.streaming {
+			m.avDone = time.Now()
+		}
 		m.streaming = false
 		m.partial = ""
 		m.renderChat()
@@ -553,7 +561,14 @@ func (m *model) viewChat(height int) string {
 	if m.core.agentOn() {
 		pc = sDim.Render("💻 ordenador + 🌐")
 	}
-	top := row(m.w, state+" "+sDim.Render("FreeLLMAPI"), proj, m.btn("chat:level:", "🧠 "+m.core.Reasoning(), sBtn), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn), pc)
+	items := []string{state + " " + sDim.Render("FreeLLMAPI")}
+	if b := m.avatarBadge(); b != "" {
+		items = append([]string{b}, items...)
+	}
+	top := row(m.w, append(items, proj, m.btn("chat:level:", "🧠 "+m.core.Reasoning(), sBtn), m.btn("chat:model:", "Modelo: "+truncate(model, 24)+" ▾", sBtn), pc)...)
+	if p := m.avatarPanel(); p != "" {
+		top = lipgloss.JoinHorizontal(lipgloss.Top, p, " ", top)
+	}
 	var actions []string
 	if m.streaming || m.core.Busy() != "" {
 		actions = append(actions, m.btn("chat:stop:", "■ Parar", sBtnBad))

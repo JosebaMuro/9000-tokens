@@ -1,5 +1,28 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.7.0: **avatares animados como los de Meta Muse**.
+
+- **Formato Muse**: un avatar es una imagen fija y un clip por estado
+  (despertando, en reposo, conectando, pensando, esperando a sus ayudantes,
+  creando algo y ¡hecho!), con variantes oscuras. Si falta un clip se usa
+  otro, como en Muse.
+- **Importar**: paquetes Muse en .zip o sueltos (.webp/.png + .mp4/.webm/.gif),
+  también los de la comunidad (`idle.mp4`, `making-something.mp4`,
+  `idle-and-connecting.mp4`…); un ZIP con varios temas da varios avatares.
+- **Exportar** en el mismo formato (.zip con `avatar.json`), también a
+  Descargas en el APK.
+- **Crear desde una imagen sin IA**: se anima en tu equipo con un movimiento
+  para cada estado. MP4 H.264 como Muse si hay ffmpeg; si no, GIF.
+  **Con IA solo si quieres**: FreeLLMAPI dibuja poses distintas (pensando,
+  creando, celebrando) y opcionalmente un estilo.
+- **GUI**: avatar de la IA en la barra y en grande en el chat, que cambia con
+  lo que hace; tu avatar junto a tus mensajes; Ajustes → Avatares animados.
+  En el APK ya se pueden elegir archivos desde la página.
+- **TUI**: carita animada por estado en la barra del chat, `/avatar grande`
+  dibuja el clip con bloques de color y `/avatar` crea, importa, exporta y
+  elige avatares.
+- Guía: `guias/08-avatares.md`.
+
 Novedades de la 1.6.0: **la IA trabaja sola**.
 
 - **Tareas programadas**: pídele algo para más tarde o que se repita («cada

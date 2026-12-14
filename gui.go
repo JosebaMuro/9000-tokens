@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -53,6 +54,8 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/files/", g.auth(g.serveFile))
 	mux.HandleFunc("/app/ws/", g.auth(g.serveWS))
 	mux.HandleFunc("/app/api/", g.auth(g.api))
+	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))
+	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
 	return g.cfg.guiURL() + "/app/#t=" + g.token, nil
@@ -186,13 +189,14 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Answer string        `json:"answer"`
 		Files  bool          `json:"files"`
 		Path   string        `json:"path"`
+		Who    string        `json:"who"`
 	}
 	if r.Method == http.MethodPost {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil && !errors.Is(err, context.Canceled) && err.Error() != "EOF" {
 			writeErr(w, err)
 			return
 		}
-	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" && what != "tools" && what != "tasks" {
+	} else if what != "state" && what != "history" && what != "files" && what != "models" && what != "settings" && what != "log" && what != "projects" && what != "ws" && what != "tools" && what != "tasks" && what != "avatars" {
 		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
 		return
 	}
@@ -246,6 +250,43 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
+	case "avatars":
+		writeJSON(w, avatarsJSON(c))
+	case "avatar":
+		var err error
+		switch in.What {
+		case "use":
+			err = c.UseAvatar(in.ID, in.Who)
+		case "rename":
+			err = RenameAvatar(in.ID, in.Name)
+		case "delete":
+			if err = DeleteAvatar(in.ID); err == nil {
+				if b, u := c.avatarIDs(); b == in.ID || u == in.ID {
+					if b == in.ID {
+						_ = c.UseAvatar("", "bot")
+					}
+					if u == in.ID {
+						_ = c.UseAvatar("", "user")
+					}
+				}
+			}
+		case "export":
+			var n string
+			if n, err = ExportAvatar(in.ID); err == nil {
+				res := avatarsJSON(c)
+				res["exported"] = n
+				res["dir"] = filesDir()
+				writeJSON(w, res)
+				return
+			}
+		default:
+			err = errors.New("acción desconocida")
+		}
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, avatarsJSON(c))
 	case "tooldel":
 		if err := DeleteCustomTool(in.Name); err != nil {
 			writeErr(w, err)
@@ -505,4 +546,109 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 			}
 		}
 	}
+}
+
+// ---------- Avatares ----------
+
+func avatarsJSON(c *Core) map[string]any {
+	b, u := c.avatarIDs()
+	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback}
+}
+
+// serveAvatar sirve /app/avatars/<id>/<archivo>.
+func (g *GUIServer) serveAvatar(w http.ResponseWriter, r *http.Request) {
+	id, rel, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/app/avatars/"), "/")
+	p, err := AvatarFile(id, rel)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || st.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", avatarContentType(p))
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Content-Security-Policy", "sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
+// uploadAvatar recibe archivos (multipart) para importar un paquete o crear un
+// avatar desde una imagen: mode=import|create, name, ai=1, style, format.
+func (g *GUIServer) uploadAvatar(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxAvatarTotal)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		writeErr(w, err)
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	files := map[string][]byte{}
+	var order []string
+	for _, fh := range r.MultipartForm.File["file"] {
+		if fh.Size > maxAvatarFile {
+			writeErr(w, errors.New(fh.Filename+" es demasiado grande"))
+			return
+		}
+		f, err := fh.Open()
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		b, err := io.ReadAll(f)
+		f.Close()
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		files[fh.Filename] = b
+		order = append(order, fh.Filename)
+	}
+	if len(files) == 0 {
+		writeErr(w, errors.New("no has elegido archivos"))
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	res := avatarsJSON(g.core)
+	switch r.FormValue("mode") {
+	case "create":
+		a, notes, err := g.core.CreateAvatarFromImage(r.Context(), files[order[0]], AvatarCreateOpts{
+			Name: name, AI: r.FormValue("ai") == "1", Style: r.FormValue("style"), Format: r.FormValue("format")})
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		if r.FormValue("use") != "" {
+			_ = g.core.UseAvatar(a.ID, r.FormValue("use"))
+		}
+		res = avatarsJSON(g.core)
+		res["created"] = []*Avatar{a}
+		if notes == nil {
+			notes = []string{}
+		}
+		res["notes"] = notes
+	default:
+		l, err := ImportAvatarFiles(files, name, "")
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		if r.FormValue("use") != "" && len(l) > 0 {
+			_ = g.core.UseAvatar(l[0].ID, r.FormValue("use"))
+		}
+		res = avatarsJSON(g.core)
+		res["created"] = l
+	}
+	writeJSON(w, res)
 }
