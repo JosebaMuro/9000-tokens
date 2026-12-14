@@ -54,12 +54,22 @@ Ajustes).
   internet y leer webs. Siempre te pide permiso antes de ejecutar o borrar
   (salvo que lo quites).
 - **Proyectos**: cada proyecto tiene su conversación y su carpeta de trabajo.
+- **Ordenador de la IA** (1.10.0, en **Proyectos**): sus comandos van en una
+  caja aislada (no toca tu sistema y no pide permiso para ejecutar), trae
+  Python y git, puede mirar la pantalla para comprobar lo que hace, deja
+  servidores en segundo plano, recuerda lo que hizo en cada proyecto y guarda
+  instantáneas: si algo sale mal, pulsa **Deshacer**. Guía completa:
+  `guias/09-ordenador-avanzado.md`.
+- **Android**: en **Ajustes → Ejecutar en segundo plano** da permiso para que
+  la IA, sus procesos y las tareas sigan con la app cerrada o la pantalla
+  apagada.
 - **Tareas programadas y avisos**: pídele algo para más tarde o que se repita
   («cada día a las 8…»).
 
 En la TUI los mismos botones están abajo y hay comandos: `/imagen`, `/video`,
 `/voz`, `/guardar`, `/codigo`, `/exportar`, `/modelo`, `/razonamiento`,
-`/proyecto`, `/agente`, `/tareas`, `/avatar`… Escribe `/ayuda` para verlos.
+`/proyecto`, `/agente`, `/tareas`, `/avatar`, `/deshacer`, `/instantaneas`,
+`/procesos`, `/aislamiento`, `/entornos`, `/memoria`, `/historial`… Escribe `/ayuda` para verlos.
 
 ## 4. Avatares animados
 

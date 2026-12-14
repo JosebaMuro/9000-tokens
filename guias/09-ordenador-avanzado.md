@@ -88,6 +88,14 @@ deshacer. Se conservan las últimas 40 instantáneas; los archivos iguales se
 guardan una sola vez. No se guardan `node_modules`, `.git`, `.venv` ni
 archivos de más de 50 MB (y deshacer no los toca).
 
+## Seguir funcionando en segundo plano (Android)
+
+Android puede dormir o cerrar las apps que gastan batería, y entonces se
+cortan el chat, los procesos de la IA y las tareas programadas. En **Ajustes
+→ Ejecutar en segundo plano** pulsa **Permitir en segundo plano** y acepta el
+aviso de Android. Infinito ya muestra una notificación mientras trabaja; con
+este permiso Android deja de limitarlo.
+
 ## En la TUI
 
 - `/aislamiento [auto|si|no|preparar]`

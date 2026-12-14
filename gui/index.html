@@ -461,6 +461,8 @@ body.editor .noeditor{display:none!important}
      <h3>Modo de la app</h3>
      <p>Puedes pasar a la versión de terminal cuando quieras. La conversación es la misma.</p>
      <button class="btn tonal" id="toTui"><svg class="i"><use href="#i-term"/></svg>Cambiar a terminal (TUI)</button>
+     <div id="bgRow" style="display:none;margin-top:12px"><b>Ejecutar en segundo plano</b><small id="bgState" style="display:block"></small>
+      <button class="btn filled" id="bgAsk" style="margin-top:8px"><svg class="i"><use href="#i-check"/></svg>Permitir en segundo plano</button></div>
     </div>
     <div class="card">
      <div class="field"><label>Al abrir Infinito</label>
@@ -1120,6 +1122,12 @@ $('#sSave').onclick=async()=>{
   try{S.settings=await api('settings',{settings:set});fillSettings();snack('Ajustes guardados');if(AND&&AND.setStartMode)AND.setStartMode(set.start_mode);loadState()}catch(e){fail(e)}
 };
 if(AND&&AND.switchMode){$('#sAndroid').style.display='';$('#toTui').onclick=()=>AND.switchMode('tui')}
+/* Permiso para seguir funcionando en segundo plano (Android) */
+function bgRefresh(){if(!(AND&&AND.backgroundAllowed))return;const ok=AND.backgroundAllowed()==='si';
+  $('#bgRow').style.display='';$('#bgState').textContent=ok?'Permitido: la IA sigue trabajando con la app cerrada o la pantalla apagada.':'Sin permiso: Android puede cortar a la IA, sus procesos y las tareas programadas al salir de la app.';
+  $('#bgAsk').style.display=ok?'none':''}
+if(AND&&AND.requestBackground){$('#bgAsk').onclick=()=>{AND.requestBackground();setTimeout(bgRefresh,4000)};bgRefresh();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)bgRefresh()})}
 
 /* ---------- Avatares animados (formato Muse) ---------- */
 const lstore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};

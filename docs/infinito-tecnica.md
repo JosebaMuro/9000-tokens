@@ -1,6 +1,6 @@
 # Infinito · Documentación técnica
 
-Versión 1.9.0. Repositorio: `JosebaMuro/9000-tokens`.
+Versión 1.10.0. Repositorio: `JosebaMuro/9000-tokens`.
 
 ## 1. Arquitectura
 
@@ -15,7 +15,11 @@ Versión 1.9.0. Repositorio: `JosebaMuro/9000-tokens`.
 - **Versión completa** = binario + paquete `tar.zst` pegado al final
   (marca `INFPACK1` + desplazamiento) con Node.js y FreeLLMAPI. `infinito
   install` lo descomprime en `~/.infinito` (`%LOCALAPPDATA%\infinito`).
-  Lo genera `scripts/build-pack.sh <target> dist`.
+  Lo genera `scripts/build-pack.sh <target> dist`. Desde la 1.10.0 el
+  paquete trae además **Python 3.12** (python-build-standalone en Linux y
+  Windows, comprobado con su `SHA256SUMS`; los paquetes `python` y `git` de
+  Termux en Android) y **MinGit** en Windows, en `runtime/python` y
+  `runtime/git`. `pack.json` anota sus versiones.
 
 ## 2. Código (archivos principales)
 
@@ -31,6 +35,13 @@ Versión 1.9.0. Repositorio: `JosebaMuro/9000-tokens`.
 | `gui.go` + `gui/index.html` | Servidor de la GUI y la página (Material 3) |
 | `tui*.go` | Interfaz de terminal |
 | `avatar*.go`, `tui_avatar.go` | Avatares animados (ver `avatares-tecnica.md`) |
+| `sandbox.go`, `wsb.go` | Aislamiento de los comandos (1.10.0): bubblewrap, contenedor podman/docker, proot-distro, Windows Sandbox (puente `broker.ps1` por carpeta compartida) |
+| `runtimes.go`, `gitlite.go` | Entornos incluidos en el PATH de la IA y `infinito git` (go-git) con lanzador en `<datos>/shims` |
+| `processes.go` | Procesos en segundo plano: espera de texto, entrada, registro en `.infinito/procesos/` |
+| `screen.go` | Herramienta `screenshot` (navegador por CDP o escritorio) + visión |
+| `history.go` | Historial por proyecto `.infinito/historial.jsonl`, `project_history`, `memory` |
+| `snapshots.go` | Instantáneas por contenido en `.infinito/instantaneas` y deshacer |
+| `gui_computer.go`, `tui_computer.go` | Tarjeta «Ordenador de la IA» y órdenes de la TUI |
 
 ## 3. GUI: API local
 
@@ -38,7 +49,10 @@ Servida en `http://127.0.0.1:<gui_port>/app/` (8686 por defecto). Todas las
 llamadas llevan la cabecera `X-Token` (o `?t=`) con la clave de la sesión
 (`INFINITO_GUI_TOKEN` o aleatoria) y solo aceptan `Host` local.
 
-- `GET /app/api/state|history|files|models|settings|projects|tools|tasks|avatars`
+- `GET /app/api/state|history|files|models|settings|projects|tools|tasks|avatars|computer`
+- `POST /app/api/computer` con `what`: `sandbox` (`mode` ""/si/no, `kind`,
+  `ask`, `network`), `prepare`, `stop_proc`, `undo`, `restore`, `snapshot`,
+  `snapshots_on`, `memory`, `clear_history`.
 - `POST /app/api/chat` (respuesta NDJSON: `delta`, `tool`, `route`, `error`),
   `media`, `stop`, `approve`, `save`, `code`, `export`, `project`, `avatar`…
 - `/app/files/<nombre>` (archivos), `/app/ws/<ruta>` (carpeta del proyecto,
@@ -60,7 +74,11 @@ Proyecto Gradle en `android/` con dos **sabores de producto**:
   Termux); por eso no puede ir a Google Play.
 - `libtermux.so` se compila en el proyecto, alineada a 16 KB
   (`scripts/check-16k.py`).
-- Puente JS `window.Android`: `switchMode`, `setStartMode`, `saveFile`
+- Permiso para ejecutar en segundo plano (1.10.0): `Background.kt` pide la
+  excepción de optimización de batería
+  (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`); la GUI lo muestra en Ajustes.
+- Puente JS `window.Android`: `switchMode`, `setStartMode`, `backgroundAllowed`,
+  `requestBackground`, `saveFile`
   (a `Descargas/Infinito` con MediaStore). Selector de archivos del WebView en
   `onShowFileChooser`.
 
@@ -98,3 +116,25 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
 | `INFINITO_GUI_PORT` | Puerto del editor de avatares |
 | `INFINITO_FREELLMAPI_PORT` | Puerto de FreeLLMAPI en una configuración nueva |
 | `INFINITO_FFMPEG` | Ruta de ffmpeg para los clips MP4 |
+| `INFINITO_PC` | Carpeta de los proyectos (por defecto `~/InfinitoPC`) |
+
+## 8. Ordenador de la IA (1.10.0)
+
+- **Aislamiento** (config `aislamiento`: `""` automático, `si`, `no`;
+  `aislamiento_tipo`, `aislamiento_preguntar`, `aislamiento_sin_red`,
+  `aislamiento_imagen`). `sandboxedCmd` envuelve `run_command`,
+  `start_process` y `run_code`. bubblewrap: `/` en solo lectura, `$HOME`
+  sustituido por `<datos>/aislamiento/home`, `runtime/` en solo lectura y la
+  carpeta del proyecto escribible. Contenedor: uno por carpeta
+  (`infinito-<sha>`), `sleep infinity` + `exec`; con docker se devuelve la
+  propiedad de los archivos al usuario. Con una caja de verdad, esos comandos
+  no piden permiso salvo `aislamiento_preguntar`.
+- **Instantáneas**: antes de cada herramienta que cambia archivos
+  (`mutatingTools`), si la carpeta cambió desde la última; objetos SHA-256
+  compartidos, 40 instantáneas, sin `node_modules`, `.git`, `.venv` ni
+  archivos de más de 50 MB. Restaurar guarda antes el estado actual.
+  «Deshacer» vuelve a la primera instantánea del último mensaje (`turn`).
+- **Historial**: una línea JSON por pedido, herramienta y respuesta final; la
+  IA ve las últimas 14 en sus instrucciones. Se recorta a la mitad a los 4 MB.
+- **Pruebas**: `computer_test.go` (incluye bubblewrap real si está instalado
+  y captura con Chromium).

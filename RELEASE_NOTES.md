@@ -21,6 +21,9 @@ Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 - **Instantáneas y deshacer**: antes de cada cambio se guarda el estado de
   la carpeta; botón **Deshacer** en el chat y lista para volver a cualquier
   punto.
+- **Permiso para ejecutar en segundo plano** (Android): Ajustes → Ejecutar
+  en segundo plano pide a Android que no corte a la IA, sus procesos ni las
+  tareas con la app cerrada o la pantalla apagada.
 - Todo en **Proyectos → Ordenador de la IA** (GUI) y con `/aislamiento`,
   `/entornos`, `/procesos`, `/instantaneas`, `/deshacer`, `/memoria` y
   `/historial` (TUI). Guía: «El ordenador de la IA, a fondo».
