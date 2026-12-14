@@ -557,7 +557,7 @@ if (THEME === 'dark' || THEME === 'light') { document.documentElement.dataset.th
 if (TOKEN) store.set('t', TOKEN);
 const AND = window.Android || null;
 const EDITOR = HP.get('editor')==='1' || store.get('editor')==='1';
-if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares'; addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('hInfoT');if(t)t.textContent='Infinito Avatares'}) }
+if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares'; {const l=document.createElement('link');l.rel='icon';l.href='/app/avatares-icono.png';document.head.appendChild(l)} addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('hInfoT');if(t)t.textContent='Infinito Avatares'}) }
 
 const KIND = {image:{icon:'i-image',label:'Imagen',ph:'Describe la imagen que quieres',busy:'Creando la imagen…'},
               video:{icon:'i-movie',label:'Vídeo',ph:'Describe el vídeo que quieres',busy:'Creando el vídeo… puede tardar varios minutos'},

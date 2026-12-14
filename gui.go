@@ -18,7 +18,7 @@ import (
 // el propio binario. En el PC se abre en el navegador; en el APK, a pantalla
 // completa dentro de la app. Comparte la conversación con la TUI.
 
-//go:embed gui/index.html
+//go:embed gui/index.html gui/avatares-icono.png
 var guiFS embed.FS
 
 type GUIServer struct {
@@ -60,6 +60,12 @@ func (g *GUIServer) Start() (string, error) {
 			return
 		}
 		http.Redirect(w, r, "/app/", http.StatusFound)
+	})
+	mux.HandleFunc("/app/avatares-icono.png", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := guiFS.ReadFile("gui/avatares-icono.png")
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "max-age=86400")
+		w.Write(b)
 	})
 	mux.HandleFunc("/app/", g.index)
 	mux.HandleFunc("/app/files/", g.auth(g.serveFile))

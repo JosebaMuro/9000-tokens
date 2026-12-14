@@ -40,7 +40,7 @@ echo "== MSI $VERSION (versión de Windows Installer $MSIVER)"
 
 wix build "$ROOT/installer/infinito.wxs" -arch x64 \
   -ext WixToolset.UI.wixext -culture es-ES \
-  -d "Version=$MSIVER" -d "Exe=$EXE" -d "Icon=$ROOT/installer/infinito.ico" -d "License=$TMP/License.rtf" \
+  -d "Version=$MSIVER" -d "Exe=$EXE" -d "Icon=$ROOT/installer/infinito.ico" -d "IconAv=$ROOT/installer/avatares.ico" -d "License=$TMP/License.rtf" \
   -out "$OUT"
 rm -f "${OUT%.msi}.wixpdb"
 ls -la "$OUT"

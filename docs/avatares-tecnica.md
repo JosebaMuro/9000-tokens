@@ -132,3 +132,15 @@ Infinito Avatares tiene la suya en `avatarVersion` (avatar.go):
 La muestran `infinito-avatares version`, el editor (`/app/api/state`
 devuelve `version` = avatarVersion en modo editor y `avatar_version` siempre)
 y el `versionName` del APK de avatares, que Gradle lee de avatar.go.
+
+## Icono
+
+El icono de Infinito Avatares es el rostro de una imagen que eligió Joseba,
+en un disco con borde rojo y halo blanco sobre el fondo oscuro de Infinito:
+
+- Android: `android/app/src/avatares/res/drawable-nodpi/ic_fg.png` (primer
+  plano del icono adaptativo, 432 px, dentro de la zona segura).
+- Windows: `installer/avatares.ico` (acceso «Infinito Avatares» del MSI;
+  `build-msi.sh` lo pasa como `IconAv`).
+- Editor web: `gui/avatares-icono.png`, servido en `/app/avatares-icono.png`
+  como favicon cuando se abre en modo editor.
