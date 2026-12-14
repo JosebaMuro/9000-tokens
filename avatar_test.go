@@ -181,3 +181,49 @@ func filepathHasPrefix(p, dir string) bool {
 	r, err := filepath.Rel(dir, p)
 	return err == nil && r != ".." && !filepath.IsAbs(r) && (len(r) < 3 || r[:3] != "../")
 }
+
+func TestAvatarEditor(t *testing.T) {
+	avatarEnv(t)
+	c := &Core{cfg: defaultConfig()}
+	c.cfg.path = filepath.Join(os.Getenv("INFINITO_HOME"), "config.json")
+	a, _, err := c.CreateAvatarFromImage(context.Background(), testFace(t, 80, 80), AvatarCreateOpts{Name: "Editor", Format: "gif"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gifClip, _ := os.ReadFile(func() string { p, _ := AvatarFile(a.ID, a.States["idle"]); return p }())
+	if err := SetAvatarClip(a.ID, "working", false, "mio.gif", gifClip); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetAvatarClip(a.ID, "idle", true, "noche.mp4", []byte("fake")); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := LoadAvatar(a.ID)
+	if b.States["working"] != "animations/working.gif" || b.Dark["idle"] != "animations/idle-dark.mp4" || b.Clip("idle", true) != "animations/idle-dark.mp4" {
+		t.Fatalf("clips: %+v %+v", b.States, b.Dark)
+	}
+	if err := RemoveAvatarClip(a.ID, "making_something", false); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = LoadAvatar(a.ID)
+	if b.States["making_something"] != "" || b.Clip("making_something", false) != "animations/working.gif" {
+		t.Fatal("quitar clip")
+	}
+	if p, _ := AvatarFile(a.ID, "animations/making-something.gif"); fileExists(p) {
+		t.Fatal("el clip quitado sigue en disco")
+	}
+	if err := SetAvatarStill(a.ID, "nueva.png", testFace(t, 50, 70)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ReanimateAvatar(context.Background(), a.ID, []string{"making_something"}, AvatarCreateOpts{Format: "gif"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = LoadAvatar(a.ID)
+	if b.States["making_something"] != "animations/making-something.gif" {
+		t.Fatal("rehacer", b.States)
+	}
+	if _, err := c.ReanimateAvatar(context.Background(), a.ID, []string{"bailar"}, AvatarCreateOpts{}); err == nil {
+		t.Fatal("estado desconocido aceptado")
+	}
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }

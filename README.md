@@ -34,6 +34,10 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
   crea uno desde cualquier imagen, animado en tu equipo sin IA (MP4 con
   ffmpeg o GIF). La IA de FreeLLMAPI solo si quieres poses distintas.
   Guía: [guias/08-avatares.md](guias/08-avatares.md).
+- **Editor de avatares y app aparte** (1.9.0): rehacer, cambiar o quitar
+  cada estado, y un segundo APK, **Infinito Avatares**, con el mismo motor
+  y FreeLLMAPI dentro, solo para crear y editar avatares
+  (`infinito avatares` en el PC).
 - **Ratón, panel táctil y pantalla táctil** en la TUI; también teclado.
 
 Recursos originales: <https://antonspain-ia-recursos.surge.sh/infinito/>

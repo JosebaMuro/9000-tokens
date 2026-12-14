@@ -244,6 +244,23 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 .avgrid figure{margin:0;text-align:center;font-size:12px;color:var(--on-surface-v)}
 .avgrid .av{width:100%;height:auto;aspect-ratio:1;border-radius:20px;cursor:default}
 .avpick{display:flex;gap:12px;align-items:center}
+/* Editor de avatares */
+.avcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:8px 0 16px}
+.avcard{border:1px solid var(--outline-v);background:var(--surface-1);border-radius:var(--r-m);padding:12px;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;color:inherit}
+.avcard.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset}
+.avcard .av{width:100%;height:auto;aspect-ratio:1;border-radius:22px;cursor:pointer}
+.avcard b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.aved{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:16px;align-items:start}
+@media (max-width:700px){.aved{grid-template-columns:1fr}}
+.aved .big{width:100%;height:auto;aspect-ratio:1;border-radius:28px;cursor:default;font-size:72px}
+.strow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--outline-v)}
+.strow:first-child{border-top:0}
+.strow .av{width:56px;height:56px;border-radius:14px;cursor:pointer}
+.strow div{flex:1;min-width:0}.strow small{display:block;color:var(--on-surface-v);font-size:12px}
+.strow.on b{color:var(--primary)}
+body.editor .nav button:not([data-ed]){display:none}
+body:not(.editor) .nav button[data-p=avatars]{display:none}
+body.editor .noeditor{display:none!important}
 .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--primary-c);color:var(--on-primary-c);margin-left:6px;vertical-align:middle}
 .titlebtn{border:0;background:transparent;display:flex;align-items:center;gap:6px;min-width:0;flex:1;cursor:pointer;padding:0;text-align:left}
 .titlebtn h1{flex:none;max-width:100%}
@@ -308,8 +325,9 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
  <nav class="nav" id="nav">
   <button data-p="chat" class="on"><span class="pill"><svg class="i"><use href="#i-chat"/></svg></span>Chat</button>
   <button data-p="projects"><span class="pill"><svg class="i"><use href="#i-pc"/></svg></span>Proyectos</button>
-  <button data-p="home"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Inicio</button>
+  <button data-p="home" data-ed><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Inicio</button>
   <button data-p="files"><span class="pill"><svg class="i"><use href="#i-folder"/></svg></span>Archivos</button>
+  <button data-p="avatars" data-ed><span class="pill"><svg class="i"><use href="#i-image"/></svg></span>Avatares</button>
   <button data-p="settings"><span class="pill"><svg class="i"><use href="#i-tune"/></svg></span>Ajustes</button>
  </nav>
  <div class="main">
@@ -352,6 +370,21 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
    </div></div>
   </section>
 
+  <!-- Editor de avatares -->
+  <section class="page" id="p-avatars">
+   <div class="top"><h1>Avatares animados</h1><button class="ib" id="edImport" title="Importar paquete Muse (.zip, .webp, .mp4…)"><svg class="i"><use href="#i-download"/></svg></button><button class="ib" id="edRefresh" title="Recargar"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+   <div class="scroll"><div class="wrap">
+    <div class="card hero">
+     <h2>Editor y generador de avatares</h2>
+     <p>Avatares como los de Meta Muse: una imagen y un clip por cada estado. Créalos desde cualquier imagen (se animan en tu equipo, sin IA), impórtalos, cambia cada estado y expórtalos en formato Muse (.zip).</p>
+     <div class="row"><button class="btn filled" id="edCreate"><svg class="i"><use href="#i-image"/></svg>Crear desde una imagen</button><button class="btn tonal" id="edImport2"><svg class="i"><use href="#i-download"/></svg>Importar</button></div>
+     <small id="edNote"></small>
+    </div>
+    <div class="avcards" id="edList"></div>
+    <div class="card hide" id="edPanel"></div>
+   </div></div>
+  </section>
+
   <!-- Inicio -->
   <section class="page" id="p-home">
    <div class="top"><h1>Inicio</h1><button class="ib" id="homeRefresh" title="Comprobar"><svg class="i"><use href="#i-refresh"/></svg></button></div>
@@ -366,7 +399,7 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
     <div class="card">
      <h3>Qué puedes hacer en el chat</h3>
      <p>La IA tiene su propio ordenador: puede ejecutar comandos, crear archivos en la carpeta del proyecto y buscar en internet (te pide permiso antes de ejecutar). Pulsa <b>+</b> junto al cuadro de texto para generar imágenes, vídeo o voz, guardar la última respuesta, guardar su código en archivos o exportar toda la conversación. Todo queda en Archivos.</p>
-     <div class="row"><button class="btn filled" data-go="chat"><svg class="i"><use href="#i-chat"/></svg>Ir al chat</button><button class="btn tonal" id="hModel"><svg class="i"><use href="#i-list"/></svg>Elegir modelo</button></div>
+     <div class="row noeditor"><button class="btn filled" data-go="chat"><svg class="i"><use href="#i-chat"/></svg>Ir al chat</button><button class="btn tonal" id="hModel"><svg class="i"><use href="#i-list"/></svg>Elegir modelo</button></div>
     </div>
     <div class="card">
      <h3>Si el chat no responde</h3>
@@ -418,8 +451,11 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
      <div id="sAvatars"></div>
      <div class="row" style="margin-top:8px"><button class="btn filled" id="avCreate"><svg class="i"><use href="#i-image"/></svg>Crear desde una imagen</button><button class="btn tonal" id="avImport"><svg class="i"><use href="#i-download"/></svg>Importar paquete</button></div>
      <small id="avNote"></small>
+     <div class="row" style="margin-top:8px"><button class="btn text" data-go="avatars"><svg class="i"><use href="#i-edit"/></svg>Abrir el editor de avatares</button></div>
      <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov" style="display:none">
      <input type="file" id="avImg" accept="image/*,.webp" style="display:none">
+     <input type="file" id="avClipFile" accept="video/*,image/*,.mp4,.webm,.gif,.webp,.mov" style="display:none">
+     <input type="file" id="avStillFile" accept="image/*,.webp" style="display:none">
     </div>
     <div class="card">
      <h3>Herramientas propias de la IA</h3>
@@ -488,6 +524,8 @@ const THEME = HP.get('theme') || store.get('theme');
 if (THEME === 'dark' || THEME === 'light') { document.documentElement.dataset.theme = THEME; store.set('theme', THEME) }
 if (TOKEN) store.set('t', TOKEN);
 const AND = window.Android || null;
+const EDITOR = HP.get('editor')==='1' || store.get('editor')==='1';
+if (EDITOR) { store.set('editor','1'); document.body.classList.add('editor'); document.title='Infinito Avatares' }
 
 const KIND = {image:{icon:'i-image',label:'Imagen',ph:'Describe la imagen que quieres',busy:'Creando la imagen…'},
               video:{icon:'i-movie',label:'Vídeo',ph:'Describe el vídeo que quieres',busy:'Creando el vídeo… puede tardar varios minutos'},
@@ -522,6 +560,7 @@ function go(p){
   $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
   if(p==='files')loadFiles(); if(p==='projects')loadProjects(); if(p==='settings')loadSettings(); if(p==='home')loadState();
   if(p==='chat')setTimeout(()=>scrollBottom(true),0);
+  if(p==='avatars')loadAvatars();
 }
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -1011,7 +1050,7 @@ const AVLABEL={waking:'Despertando',idle:'En reposo',connecting:'Conectando',wor
 const AVMAKE=new Set(['write_file','edit_file','generate_image','generate_video','text_to_speech','create_document','create_tool','run_code','archive','download_file','copy_path','move_path','git']);
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function avById(id){return id?AV.list.find(a=>a.id===id):null}
-function avURL(a,rel){return '/app/avatars/'+encodeURIComponent(a.id)+'/'+rel.split('/').map(encodeURIComponent).join('/')+'?t='+encodeURIComponent(TOKEN)}
+function avURL(a,rel){return '/app/avatars/'+encodeURIComponent(a.id)+'/'+rel.split('/').map(encodeURIComponent).join('/')+'?t='+encodeURIComponent(TOKEN)+(a.rev?'&v='+a.rev:'')}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function avClip(a,st){for(let s=st,n=0;s&&n<6;s=AV.fallback[s],n++){if(isDark()&&a.dark&&a.dark[s])return a.dark[s];if(a.states&&a.states[s])return a.states[s]}return ''}
 function avOwn(a,st){return !!(a&&((a.states&&a.states[st])||(a.dark&&a.dark[st])))}
@@ -1066,7 +1105,8 @@ async function loadAvatars(){
 }
 function avApply(r){
   AV.list=r.avatars||[];AV.bot=r.bot||'';AV.user=r.user||'';AV.fallback=r.fallback||{};AV.ffmpeg=!!r.ffmpeg;AV.cur='';
-  renderAvatars();renderChat();
+  if(AV.sel&&!avById(AV.sel))AV.sel='';
+  renderAvatars();renderChat();renderEditor();
 }
 function renderAvatars(){
   const el=$('#sAvatars');if(!el)return;
@@ -1107,18 +1147,21 @@ document.addEventListener('click',async e=>{
   if(d){if(!d.classList.contains('sure')){d.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>d.classList.remove('sure'),4000);return}
     try{avApply(await api('avatar',{what:'delete',id:d.dataset.avdel}));snack('Avatar borrado')}catch(err){fail(err)}}
 });
+function avNote(t){$('#avNote').textContent=t;$('#edNote').textContent=t}
+function avBusy(b){['#avCreate','#avImport','#edCreate','#edImport','#edImport2'].forEach(k=>{const e=$(k);if(e)e.disabled=b});$$('#edPanel button').forEach(e=>e.disabled=b)}
 async function avUpload(fd,busyMsg){
-  $('#avNote').textContent=busyMsg;$('#avCreate').disabled=$('#avImport').disabled=true;
+  avNote(busyMsg);avBusy(true);
   try{
     const r=await fetch('/app/upload/avatar',{method:'POST',headers:{'X-Token':TOKEN},body:fd});
     let j=null;try{j=await r.json()}catch(e){}
     if(!r.ok)throw new Error((j&&j.error)||('HTTP '+r.status));
+    if(j.created&&j.created.length)AV.sel=j.created[0].id;
     avApply(j);AV.woke=false;AV.cur='';avUpdate();
     const n=(j.created||[]).map(a=>a.name).join(', ');
-    $('#avNote').textContent=(j.notes&&j.notes.length?j.notes.join(' · '):'');
-    snack((j.created||[]).length>1?'Importados: '+n:'Listo: '+n);
-  }catch(e){$('#avNote').textContent='';fail(e)}
-  $('#avCreate').disabled=$('#avImport').disabled=false;
+    avNote(j.notes&&j.notes.length?j.notes.join(' · '):'');
+    snack(!n?'Hecho':(j.created||[]).length>1?'Importados: '+n:'Listo: '+n);
+  }catch(e){avNote('');fail(e)}
+  avBusy(false);
 }
 $('#avImport').onclick=()=>$('#avFile').click();
 $('#avFile').onchange=e=>{
@@ -1135,8 +1178,8 @@ $('#avImg').onchange=e=>{
     <div class="field"><label for="avName">Nombre</label><input class="input" id="avName" maxlength="60" value="${esc(f.name.replace(/\.[^.]+$/,''))}"></div>
     <div class="field"><label>Formato de los clips</label><div class="seg" id="avFmt"><button data-v="" class="on">Automático</button>${AV.ffmpeg?'<button data-v="mp4">MP4 (como Muse)</button>':''}<button data-v="gif">GIF</button></div>
      <small>${AV.ffmpeg?'Automático = MP4 H.264, el formato de Muse.':'Sin ffmpeg los clips salen en GIF. Para MP4 instala ffmpeg (en Termux: pkg install ffmpeg).'}</small></div>
-    <label class="switchrow"><span>Usarlo para la IA</span><span class="sw"><input type="checkbox" id="avUseBot" checked><span></span></span></label>
-    <label class="switchrow"><span>Usarlo como mi avatar</span><span class="sw"><input type="checkbox" id="avUseMe"><span></span></span></label>
+    <label class="switchrow noeditor"><span>Usarlo para la IA</span><span class="sw"><input type="checkbox" id="avUseBot"${EDITOR?'':' checked'}><span></span></span></label>
+    <label class="switchrow noeditor"><span>Usarlo como mi avatar</span><span class="sw"><input type="checkbox" id="avUseMe"><span></span></span></label>
     <label class="switchrow"><span>Poses distintas con IA (opcional)<small>Solo si quieres que cambie de postura en cada estado: FreeLLMAPI redibuja la imagen pensando, creando y celebrando. Tarda más y necesita internet.</small></span><span class="sw"><input type="checkbox" id="avAI"><span></span></span></label>
     <div class="field hide" id="avStyleF"><label for="avStyle">Estilo (opcional, con IA)</label><input class="input" id="avStyle" placeholder="Por ejemplo: anime 3D, pixel art, dibujo animado"></div>`,
     [['Cancelar','text',()=>URL.revokeObjectURL(url)],['Crear','filled',()=>{
@@ -1153,14 +1196,92 @@ $('#avImg').onchange=e=>{
   $('#avAI').onchange=()=>$('#avStyleF').classList.toggle('hide',!$('#avAI').checked);
 };
 
+/* ---------- Editor de avatares (página propia y APK de avatares) ---------- */
+const AVST=['waking','idle','connecting','working','waiting_for_subagents','making_something','milestone_level_up'];
+const AVDESC={waking:'Al abrir, una vez',idle:'En reposo, en bucle',connecting:'Mientras conecta',working:'Mientras piensa',waiting_for_subagents:'Esperando a sus ayudantes',making_something:'Creando archivos o imágenes',milestone_level_up:'Al terminar, una vez'};
+function avLoop(a,st){
+  const c=avClip(a,st);if(!c)return avInner(a,st,true);
+  return /\.(mp4|webm|m4v|mov)$/i.test(c)?`<video src="${avURL(a,c)}"${a.still?` poster="${avURL(a,a.still)}"`:''} autoplay muted playsinline loop></video>`:`<img src="${avURL(a,c)}" alt="">`;
+}
+function avFallbackOf(a,st){for(let s=AV.fallback[st],n=0;s&&n<6;s=AV.fallback[s],n++){if(a.states&&a.states[s])return s}return ''}
+function renderEditor(){
+  const list=$('#edList');if(!list)return;
+  if(!AV.sel&&AV.list.length)AV.sel=AV.list[AV.list.length-1].id;
+  list.innerHTML=AV.list.length?AV.list.map(a=>`<button class="avcard${a.id===AV.sel?' on':''}" data-edsel="${esc(a.id)}"><span class="av">${avInner(a,'idle',a.id!==AV.sel)}</span><b>${esc(a.name)}</b><small>${Object.keys(a.states||{}).length} estados${a.id===AV.bot?' · IA':''}${a.id===AV.user?' · tú':''}</small></button>`).join('')
+    :'<div class="empty" style="margin-top:2vh"><div class="logo">🎭</div><h2>Ningún avatar todavía</h2><p>Crea uno desde una foto o un dibujo, o importa un paquete de Muse.</p></div>';
+  const a=avById(AV.sel), panel=$('#edPanel');
+  if(!a){panel.classList.add('hide');return}
+  panel.classList.remove('hide');
+  AV.prev=AV.prev&&AVST.includes(AV.prev)?AV.prev:'idle';
+  const fmt=AV.edFmt||'';
+  panel.innerHTML=`<div class="aved"><div><div class="av big" id="edBig">${avLoop(a,AV.prev)}</div>
+      <div class="filters" id="edChips" style="flex-wrap:wrap">${AVST.map(s=>`<button class="chip${s===AV.prev?' on':''}" data-edprev="${s}" style="${s===AV.prev?'background:var(--secondary-c)':''}"><span>${esc(AVLABEL[s])}</span></button>`).join('')}</div></div>
+    <div><h3 style="margin:0 0 4px;font-weight:400;font-size:22px">${esc(a.name)}</h3><small>${esc(a.source||'')}</small>
+     <div class="row" style="margin:12px 0">
+      <button class="btn tonal" data-ed="still">${icon('i-image')}Cambiar imagen</button>
+      <button class="btn tonal" data-ed="redo">${icon('i-refresh')}Rehacer animaciones</button>
+      <button class="btn tonal" data-ed="redoai">${icon('i-refresh')}Rehacer con poses de IA</button>
+      <button class="btn tonal" data-ed="export">${icon('i-download')}Exportar (.zip Muse)</button>
+      <button class="btn text noeditor" data-ed="usebot">${icon('i-chat')}${a.id===AV.bot?'Quitar de la IA':'Usar para la IA'}</button>
+      <button class="btn text" data-ed="rename">${icon('i-edit')}Renombrar</button>
+      <button class="btn text" data-ed="delete">${icon('i-delete')}Borrar</button></div>
+     <div class="field" style="margin:8px 0"><label>Formato al rehacer</label><div class="seg" id="edFmt"><button data-v=""${fmt===''?' class="on"':''}>Automático</button>${AV.ffmpeg?`<button data-v="mp4"${fmt==='mp4'?' class="on"':''}>MP4</button>`:''}<button data-v="gif"${fmt==='gif'?' class="on"':''}>GIF</button></div>
+      <small>${AV.ffmpeg?'Automático = MP4 H.264, como Muse.':'Sin ffmpeg las animaciones salen en GIF.'} Rehacer anima la imagen en tu equipo, sin IA; las poses de IA usan FreeLLMAPI (se arranca solo).</small></div>
+     <div>${AVST.map(s=>{const own=a.states&&a.states[s],fb=avFallbackOf(a,s),dk=a.dark&&a.dark[s];
+       return `<div class="strow${s===AV.prev?' on':''}"><span class="av" data-edprev="${s}">${avInner(a,s,true)}</span><div><b>${esc(AVLABEL[s])}</b><small>${esc(AVDESC[s])} · ${own?esc(own.split('/').pop()):fb?'usa «'+esc(AVLABEL[fb])+'»':'imagen fija'}${dk?' · oscuro: '+esc(dk.split('/').pop()):''}</small></div>
+        ${s!=='connecting'?`<button class="ib" title="Rehacer este estado (sin IA)" data-edredo="${s}">${icon('i-refresh')}</button>`:''}
+        <button class="ib" title="Poner un clip propio (.mp4, .webm, .gif)" data-edclip="${s}">${icon('i-add')}</button>
+        ${own?`<button class="ib" title="Quitar este clip" data-edrm="${s}">${icon('i-delete')}</button>`:''}</div>`}).join('')}</div>
+    </div></div>`;
+}
+function edFormat(){return AV.edFmt||''}
+async function edReanimate(id,state,ai){
+  avNote(ai?'La IA está dibujando las poses y luego se animan… puede tardar unos minutos':'Animando '+(state?'«'+AVLABEL[state]+'»':'todos los estados')+'…');avBusy(true);
+  try{const r=await api('avatar',{what:'reanimate',id,kind:state||'',level:edFormat(),answer:ai?'ia':''});avApply(r);avNote((r.notes||[]).join(' · '));snack('Animaciones rehechas');AV.cur=''}
+  catch(e){avNote('');fail(e)}
+  avBusy(false);
+}
+document.addEventListener('click',async e=>{
+  const sel=e.target.closest('[data-edsel]');if(sel){AV.sel=sel.dataset.edsel;AV.prev='idle';renderEditor();$('#edPanel').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+  const pv=e.target.closest('[data-edprev]');if(pv){AV.prev=pv.dataset.edprev;renderEditor();return}
+  const fm=e.target.closest('#edFmt button');if(fm){AV.edFmt=fm.dataset.v;$$('#edFmt button').forEach(x=>x.classList.toggle('on',x===fm));return}
+  const a=avById(AV.sel);
+  const rd=e.target.closest('[data-edredo]');if(rd&&a){edReanimate(a.id,rd.dataset.edredo,false);return}
+  const cl=e.target.closest('[data-edclip]');if(cl&&a){AV.clipState=cl.dataset.edclip;$('#avClipFile').click();return}
+  const rm=e.target.closest('[data-edrm]');
+  if(rm&&a){if(!rm.classList.contains('sure')){rm.classList.add('sure');snack('Pulsa otra vez para quitar este clip');setTimeout(()=>rm.classList.remove('sure'),4000);return}
+    try{avApply(await api('avatar',{what:'removeclip',id:a.id,kind:rm.dataset.edrm}));snack('Clip quitado')}catch(err){fail(err)}return}
+  const b=e.target.closest('[data-ed]');if(!b||!a||!b.closest('#edPanel'))return;
+  switch(b.dataset.ed){
+    case 'still':$('#avStillFile').click();break;
+    case 'redo':edReanimate(a.id,'',false);break;
+    case 'redoai':confirmDlg('¿Rehacer con poses de IA?','FreeLLMAPI redibujará la imagen pensando, creando y celebrando, y después se animará. Necesita internet y tarda unos minutos.','Rehacer',()=>edReanimate(a.id,'',true));break;
+    case 'export':{const x=document.createElement('button');x.dataset.avexp=a.id;document.body.appendChild(x);x.click();x.remove();break}
+    case 'usebot':{const x=document.createElement('button');x.dataset.avuse='bot';x.dataset.id=a.id;document.body.appendChild(x);x.click();x.remove();break}
+    case 'rename':avRename(a.id);break;
+    case 'delete':if(!b.classList.contains('sure')){b.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>b.classList.remove('sure'),4000);break}
+      try{avApply(await api('avatar',{what:'delete',id:a.id}));snack('Avatar borrado')}catch(err){fail(err)}break;
+  }
+});
+$('#avClipFile').onchange=e=>{const f=e.target.files[0];e.target.value='';const a=avById(AV.sel);if(!f||!a)return;
+  const fd=new FormData();fd.append('mode','clip');fd.append('id',a.id);fd.append('state',AV.clipState||'idle');fd.append('file',f,f.name);
+  avUpload(fd,'Guardando el clip…')};
+$('#avStillFile').onchange=e=>{const f=e.target.files[0];e.target.value='';const a=avById(AV.sel);if(!f||!a)return;
+  const fd=new FormData();fd.append('mode','still');fd.append('id',a.id);fd.append('file',f,f.name);
+  avUpload(fd,'Cambiando la imagen…').then(()=>snack('Imagen cambiada. Pulsa «Rehacer animaciones» para animar la nueva.'))};
+$('#edCreate').onclick=()=>$('#avCreate').click();
+$('#edImport').onclick=$('#edImport2').onclick=()=>$('#avImport').click();
+$('#edRefresh').onclick=loadAvatars;
+
 /* ---------- Arranque ---------- */
 if(!TOKEN){document.body.innerHTML='<div class="empty"><div class="logo">♾</div><h2>Abre Infinito desde su ventana</h2><p>Esta dirección necesita el enlace completo que muestra Infinito al arrancar.</p></div>'}
 else{
   history.replaceState(null,'',location.pathname);
-  S.stick=true;loadAvatars();loadHistory();loadState();updateSend();
+  S.stick=true;loadAvatars();loadState();updateSend();
+  if(EDITOR)go('avatars');else loadHistory();
   setInterval(()=>{if(!document.hidden)loadState()},4000);
   // Si algo cambia la conversación desde fuera (otra ventana), la recargamos.
-  setInterval(async()=>{if(document.hidden||busy())return;try{const h=await api('history');if(h.length!==S.hist.length){h.forEach(m=>{if(m.kind==='error')m.hint=hintFor(m.content)});S.hist=h;renderChat()}}catch(e){}},5000);
+  setInterval(async()=>{if(EDITOR||document.hidden||busy())return;try{const h=await api('history');if(h.length!==S.hist.length){h.forEach(m=>{if(m.kind==='error')m.hint=hintFor(m.content)});S.hist=h;renderChat()}}catch(e){}},5000);
 }
 </script>
 </body>

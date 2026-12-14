@@ -606,6 +606,7 @@ type Status struct {
 	Reasoning  string     `json:"reasoning"`
 	FilesDir   string     `json:"files_dir"`
 	Version    string     `json:"version"`
+	Editor     bool       `json:"editor,omitempty"`
 	Project    string     `json:"project"`
 	ProjectID  string     `json:"project_id"`
 	Workspace  string     `json:"workspace"`

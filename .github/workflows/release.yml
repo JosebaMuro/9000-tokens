@@ -105,11 +105,15 @@ jobs:
           fi
           gradle -p android assembleRelease -PappVersion="${TAG#v}" -PappCode="${{ github.run_number }}" -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/infinito-android-arm64.apk
-          # Móviles con páginas de 16 KB (Android 15+): todas las .so alineadas.
-          python3 scripts/check-16k.py dist/infinito-android-arm64.apk
-          # FreeLLMAPI tiene que ir dentro del APK (paquete pegado a libinfinito.so).
-          python3 scripts/check-apk-pack.py dist/infinito-android-arm64.apk art/infinito-android-termux-arm64
+          cp android/app/build/outputs/apk/chat/release/app-chat-release.apk dist/infinito-android-arm64.apk
+          # Segunda app: editor/generador de avatares (mismo binario y FreeLLMAPI).
+          cp android/app/build/outputs/apk/avatares/release/app-avatares-release.apk dist/infinito-avatares-android-arm64.apk
+          for apk in dist/infinito-android-arm64.apk dist/infinito-avatares-android-arm64.apk; do
+            # Móviles con páginas de 16 KB (Android 15+): todas las .so alineadas.
+            python3 scripts/check-16k.py "$apk"
+            # FreeLLMAPI tiene que ir dentro del APK (paquete pegado a libinfinito.so).
+            python3 scripts/check-apk-pack.py "$apk" art/infinito-android-termux-arm64
+          done
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
@@ -151,7 +155,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash scripts/apk-test.sh android/app/build/outputs/apk/debug/app-debug.apk
+          script: bash scripts/apk-test.sh android/app/build/outputs/apk/chat/debug/app-chat-debug.apk && bash scripts/apk-avatares-test.sh android/app/build/outputs/apk/avatares/debug/app-avatares-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

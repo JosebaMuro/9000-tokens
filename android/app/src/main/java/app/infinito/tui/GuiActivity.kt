@@ -116,7 +116,7 @@ class GuiActivity : Activity(), ServiceConnection {
         }
         spinner = ProgressBar(this)
         status = TextView(this).apply {
-            text = "Abriendo Infinito…"; textSize = 16f; gravity = Gravity.CENTER
+            text = if (BuildConfig.AVATAR_EDITOR) "Abriendo el editor de avatares…" else "Abriendo Infinito…"; textSize = 16f; gravity = Gravity.CENTER
             setTextColor(if (dark) 0xFFCAC4D0.toInt() else 0xFF48454F.toInt())
             setPadding(0, dp(16), 0, dp(16))
         }
@@ -192,7 +192,8 @@ class GuiActivity : Activity(), ServiceConnection {
                     val theme = if (dark) "dark" else "light"
                     main.post {
                         loaded = true
-                        web.loadUrl("http://127.0.0.1:$port/app/#t=$token&theme=$theme")
+                        val ed = if (BuildConfig.AVATAR_EDITOR) "&editor=1" else ""
+                        web.loadUrl("http://127.0.0.1:$port/app/#t=$token&theme=$theme$ed")
                     }
                     return@Thread
                 }
@@ -216,7 +217,7 @@ class GuiActivity : Activity(), ServiceConnection {
         spinner.visibility = View.GONE
         status.text = msg
         retry.visibility = View.VISIBLE
-        (retry.tag as View).visibility = View.VISIBLE
+        if (!BuildConfig.AVATAR_EDITOR) (retry.tag as View).visibility = View.VISIBLE
     }
 
     private fun restart() {

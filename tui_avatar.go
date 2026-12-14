@@ -147,7 +147,10 @@ func avatarFrames(a *Avatar, state string) []string {
 }
 
 // clipImages saca hasta n fotogramas de un GIF o (con ffmpeg) de un vídeo.
-func clipImages(p string, n int) []image.Image {
+func clipImages(p string, n int) []image.Image { return clipImagesSize(p, n, 32) }
+
+// clipImagesSize: como clipImages, con fotogramas de side×side (vídeos).
+func clipImagesSize(p string, n, side int) []image.Image {
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return nil
@@ -177,7 +180,6 @@ func clipImages(p string, n int) []image.Image {
 		}
 		return nil
 	}
-	const side = 32
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, ff, "-loglevel", "error", "-i", p, "-vf", fmt.Sprintf("fps=6,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", side, side, side, side),
