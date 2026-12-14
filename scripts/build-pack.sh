@@ -77,4 +77,8 @@ NAME="infinito-$TARGET"
 [ "$TARGET" = termux-arm64 ] && NAME="infinito-android-termux-arm64"
 cp "$WORK/infinito$EXE" "$OUT/$NAME-ligero$EXE"
 "$WORK/host-infinito"* pack "$PACK" "$WORK/infinito$EXE" "$OUT/$NAME$EXE"
+# App de avatares: el mismo binario con otro nombre abre el editor de avatares.
+AV="${NAME/infinito-/infinito-avatares-}"
+cp "$OUT/$NAME$EXE" "$OUT/$AV$EXE"
+cp "$OUT/$NAME-ligero$EXE" "$OUT/$AV-ligero$EXE"
 ls -la "$OUT"

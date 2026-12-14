@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -57,6 +58,12 @@ func main() {
 	cmd := ""
 	if len(args) > 0 {
 		cmd = strings.TrimLeft(args[0], "-")
+	}
+	// «infinito-avatares…»: el mismo binario abre directamente el editor de
+	// avatares (es la app de avatares para Windows, Linux y Termux).
+	if (cmd == "" || cmd == "no-open") && avatarExe() {
+		runAvatarEditor(cfg, cmd == "")
+		return
 	}
 	switch cmd {
 	case "":
@@ -182,6 +189,15 @@ func runGUI(cfg *Config, open bool) {
 	onExit(apps, func() { close(done) })
 	<-done
 	srv.Stop()
+}
+
+// avatarExe: el ejecutable se llama «…avatares…» (la app de avatares).
+func avatarExe() bool {
+	p, err := os.Executable()
+	if err != nil {
+		p = os.Args[0]
+	}
+	return strings.Contains(strings.ToLower(filepath.Base(p)), "avatar")
 }
 
 // runAvatarEditor abre solo el editor de avatares: la misma GUI y el mismo

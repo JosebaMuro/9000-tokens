@@ -1,0 +1,90 @@
+# Infinito · Manual de usuario
+
+Infinito es un chat de IA gratis que usa **FreeLLMAPI** como motor (reúne los
+planes gratuitos de muchos proveedores detrás de una sola API). Tiene
+interfaz gráfica (GUI, estilo app de Android) y de terminal (TUI), y funciona
+en **Windows, Linux y Android**. La versión completa se instala sin internet.
+
+Versión de este manual: 1.9.0.
+
+## 1. Qué descargar
+
+Todo está en la página de [Releases](https://github.com/JosebaMuro/9000-tokens/releases).
+
+| Sistema | Archivo recomendado | Otras opciones |
+| --- | --- | --- |
+| Android (app) | `infinito-android-arm64.apk` | Termux: `infinito-android-termux-arm64` |
+| Windows x64 | `infinito-win-x64.msi` (instalador) | `infinito-win-x64.exe` (portable) |
+| Linux x64 | `infinito-linux-x64` | |
+| Linux ARM64 | `infinito-linux-arm64` | |
+
+Las versiones «-ligero» (~15 MB) no llevan FreeLLMAPI dentro: sirven si ya lo
+tienes instalado o si vas a usar otro servidor.
+
+Los archivos `infinito-avatares-*` son la otra app, el editor de avatares
+(ver [avatares-usuario.md](avatares-usuario.md)).
+
+## 2. Instalar y abrir
+
+**Android.** Instala el APK (permite «instalar apps de origen desconocido»).
+Al abrir eliges **Aplicación** (visual) o **Terminal**. Se queda funcionando
+en segundo plano con una notificación.
+
+**Windows.** Ejecuta el `.msi`: instala Infinito en `Archivos de programa`,
+añade al menú Inicio «Infinito», «Infinito (GUI)», «Infinito (TUI)» e
+«Infinito Avatares», un acceso en el escritorio y el comando `infinito`.
+Con el `.exe` portable basta con hacer doble clic.
+
+**Linux.** `chmod +x infinito-linux-x64 && ./infinito-linux-x64`.
+
+**Termux.** `chmod +x infinito-android-termux-arm64 && ./infinito-android-termux-arm64`.
+
+La primera vez instala FreeLLMAPI (sin internet, un par de minutos) y lo
+arranca. Después pregunta si quieres la GUI o la TUI (se puede recordar en
+Ajustes).
+
+## 3. Usar el chat
+
+- Escribe y pulsa Enviar. El botón **+** permite crear **imágenes, vídeo y
+  voz**, guardar la última respuesta o su código y exportar la conversación.
+- Arriba eliges el **modelo** y el **nivel de razonamiento** (bajo, medio,
+  alto). Con «auto», FreeLLMAPI elige el modelo.
+- **El ordenador de la IA**: si lo activas en Ajustes, la IA puede ejecutar
+  comandos, trabajar con archivos en la carpeta del proyecto, buscar en
+  internet y leer webs. Siempre te pide permiso antes de ejecutar o borrar
+  (salvo que lo quites).
+- **Proyectos**: cada proyecto tiene su conversación y su carpeta de trabajo.
+- **Tareas programadas y avisos**: pídele algo para más tarde o que se repita
+  («cada día a las 8…»).
+
+En la TUI los mismos botones están abajo y hay comandos: `/imagen`, `/video`,
+`/voz`, `/guardar`, `/codigo`, `/exportar`, `/modelo`, `/razonamiento`,
+`/proyecto`, `/agente`, `/tareas`, `/avatar`… Escribe `/ayuda` para verlos.
+
+## 4. Avatares animados
+
+La IA (y tú) podéis tener un avatar animado al estilo de Meta Muse, que cambia
+según lo que hace la IA: despertando, en reposo, pensando, creando algo,
+¡hecho!… Se gestionan en **Ajustes → Avatares animados** o en el editor
+(botón «Abrir el editor de avatares»). Detalles en
+[avatares-usuario.md](avatares-usuario.md).
+
+## 5. Dónde se guarda todo
+
+| Qué | Dónde |
+| --- | --- |
+| Archivos que crea el chat | `Infinito` en tu carpeta de usuario (`Documentos\Infinito` en Windows; `Descargas/Infinito` en el APK al guardar) |
+| Carpetas de los proyectos | `InfinitoPC/<proyecto>` |
+| Configuración, avatares, tareas | `infinito config` dice la ruta (`~/.config/infinito`, `%AppData%\infinito`) |
+| FreeLLMAPI y Node.js | `~/.infinito` (`%LOCALAPPDATA%\infinito`) |
+
+## 6. Problemas frecuentes
+
+- **«No hubo respuesta»**: ve a **Inicio** y comprueba que FreeLLMAPI está en
+  marcha. Si ningún proveedor responde, abre el panel web de FreeLLMAPI y
+  añade una clave gratuita (Groq, Gemini, OpenRouter…). Guía:
+  `guias/04-claves.md`.
+- **El puerto está ocupado**: cambia el puerto de la GUI en Ajustes.
+- **Android 15 o móviles nuevos**: el APK está preparado para páginas de 16 KB.
+
+Más guías dentro del programa, pestaña **Guías**, y en la carpeta `guias/`.

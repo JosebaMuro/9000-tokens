@@ -63,6 +63,8 @@
                 Target="[INSTALLFOLDER]infinito.exe" Arguments="gui" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
       <Shortcut Id="MenuTui" Name="Infinito (TUI)" Description="Abrir Infinito en la terminal"
                 Target="[INSTALLFOLDER]infinito.exe" Arguments="tui" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
+      <Shortcut Id="MenuAvatares" Name="Infinito Avatares" Description="Editor y generador de avatares animados (formato Meta Muse)"
+                Target="[INSTALLFOLDER]infinito.exe" Arguments="avatares" WorkingDirectory="INSTALLFOLDER" Icon="infinito.ico" />
       <RemoveFolder Id="QuitarMenu" On="uninstall" />
       <RegistryValue Root="HKLM" Key="Software\Infinito" Name="AccesosMenu" Type="integer" Value="1" KeyPath="yes" />
     </Component>
