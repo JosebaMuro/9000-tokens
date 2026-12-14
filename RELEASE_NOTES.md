@@ -27,12 +27,12 @@ Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 - Todo en **Proyectos → Ordenador de la IA** (GUI) y con `/aislamiento`,
   `/entornos`, `/procesos`, `/instantaneas`, `/deshacer`, `/memoria` y
   `/historial` (TUI). Guía: «El ordenador de la IA, a fondo».
-- **Versiones**: Infinito **1.10.0**. Infinito Avatares no cambia en esta
-  release: se adjunta una copia de la **1.9.0.a** (binarios, APK y su
-  documentación).
+- **Infinito Avatares 1.10.0.a**: icono propio (el rostro de la imagen que
+  eligió Joseba) en el APK, el MSI y el editor.
+- **Versiones**: Infinito **1.10.0** e Infinito Avatares **1.10.0.a**.
 - **Código fuente** de las dos apps en la release:
   `infinito-1.10.0-codigo-fuente.tar.gz`/`.zip` e
-  `infinito-avatares-1.9.0.a-codigo-fuente.tar.gz`/`.zip`.
+  `infinito-avatares-1.10.0.a-codigo-fuente.tar.gz`/`.zip`.
 
 Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
 

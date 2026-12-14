@@ -70,7 +70,8 @@ if [ -n "$pbs_triple" ]; then
   [ -n "$PY_FILE" ] || { echo "no encuentro Python para $pbs_triple"; exit 1; }
   curl -fsSLo "$WORK/python.tar.gz" "$PBS/$PY_FILE"
   echo "$PY_SUM  $WORK/python.tar.gz" | sha256sum -c -
-  tar -xzf "$WORK/python.tar.gz" -C "$PACK/runtime"
+  # Por tubería: el tar de Git para Windows toma «D:/…» como host remoto.
+  tar -xzf - -C "$PACK/runtime" < "$WORK/python.tar.gz"
   PY_VER=$(echo "$PY_FILE" | sed -E 's/^cpython-([0-9.]+)\+.*/\1/')
   ( cd "$PACK/runtime/python"
     rm -rf include share lib/tcl* lib/tk* lib/itcl* lib/thread* tcl
