@@ -30,6 +30,9 @@ Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 - **Versiones**: Infinito **1.10.0**. Infinito Avatares no cambia en esta
   release: se adjunta una copia de la **1.9.0.a** (binarios, APK y su
   documentación).
+- **Código fuente** de las dos apps en la release:
+  `infinito-1.10.0-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.9.0.a-codigo-fuente.tar.gz`/`.zip`.
 
 Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
 
@@ -53,6 +56,10 @@ Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
   Avatares lleva ese número con una letra cuando cambia (esta es la
   **1.9.0.a**); si en una release no cambia, se adjunta una copia de la misma
   versión. `infinito-avatares version` y el editor muestran la suya.
+- **Código fuente de las dos apps** en cada release:
+  `infinito-1.9.0-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.9.0.a-codigo-fuente.tar.gz`/`.zip` (el mismo código:
+  las dos apps salen del mismo binario).
 - **Documentación de las dos apps** en la release y en `docs/`: manual de
   usuario y documentación técnica de Infinito (`infinito-usuario.md`,
   `infinito-tecnica.md`) y de Infinito Avatares (`avatares-usuario.md`,

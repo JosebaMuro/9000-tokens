@@ -138,3 +138,11 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
   IA ve las últimas 14 en sus instrucciones. Se recorta a la mitad a los 4 MB.
 - **Pruebas**: `computer_test.go` (incluye bubblewrap real si está instalado
   y captura con Chromium).
+
+## Código fuente en la release
+
+Cada release adjunta el código fuente de las dos apps, generado con
+`git archive` del commit publicado: `infinito-<versión>-codigo-fuente.tar.gz`
+y `.zip`, e `infinito-avatares-<avatarVersion>-codigo-fuente.tar.gz` y `.zip`.
+Es el mismo código: Infinito Avatares es el mismo binario con otro nombre
+(o el sabor `avatares` del APK).

@@ -71,7 +71,9 @@ Infinito Avatares (editor y generador de avatares) tiene los mismos binarios:
 | Linux ARM64 | `infinito-avatares-linux-arm64` | `infinito-avatares-linux-arm64-ligero` |
 | Android (Termux) | `infinito-avatares-android-termux-arm64` | `infinito-avatares-android-termux-arm64-ligero` |
 
-Cada release incluye también la documentación de las dos apps:
+Cada release incluye también el código fuente de las dos apps
+(`infinito-<versión>-codigo-fuente.tar.gz`/`.zip` e
+`infinito-avatares-<versión>-codigo-fuente.tar.gz`/`.zip`) y la documentación de las dos apps:
 `infinito-usuario.md`, `infinito-tecnica.md`, `avatares-usuario.md` y
 `avatares-tecnica.md` (las mismas que en la carpeta [docs/](docs/)).
 
