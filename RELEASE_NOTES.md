@@ -2,6 +2,11 @@ Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de ter
 
 Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 
+Versiones: Infinito 1.10.0 · Infinito Avatares 1.9.0 (sin cambios en esta
+release: se adjunta una copia). A partir de ahora el número de la release lo
+marca Infinito; si Infinito Avatares cambia, lleva el número de la release con
+una letra (por ejemplo 1.11.0.a).
+
 - **Aislamiento (sandbox)**: los comandos de la IA se ejecutan en una caja
   para que pueda instalar y romper cosas sin tocar tu sistema: bubblewrap o
   un contenedor (podman/docker) en Linux, Debian con proot-distro en Termux,

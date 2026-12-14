@@ -104,7 +104,9 @@ jobs:
           else
             echo "::warning::Sin clave de firma en los secretos: el APK se firma con una clave temporal."
           fi
-          gradle -p android assembleRelease -PappVersion="${TAG#v}" -PappCode="${{ github.run_number }}" -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
+          AV_VER=$(sed -n 's/^var avatarVersion = "\(.*\)"$/\1/p' main.go)
+          echo "Infinito ${TAG#v} · Infinito Avatares $AV_VER"
+          gradle -p android assembleRelease -PappVersion="${TAG#v}" -PavatarVersion="$AV_VER" -PappCode="${{ github.run_number }}" -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
           mkdir -p dist
           cp android/app/build/outputs/apk/chat/release/app-chat-release.apk dist/infinito-android-arm64.apk
           # Segunda app: editor/generador de avatares (mismo binario y FreeLLMAPI).

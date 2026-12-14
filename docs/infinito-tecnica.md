@@ -102,8 +102,12 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
   `SHA256SUMS.txt` y la documentación de `docs/`.
 - `apk-test.yml` (cambios en `android/`, GUI o avatares): emulador API 30 y API 35
   con páginas de 16 KB.
-- Versionado: funciones nuevas suben la versión (1.9.0); correcciones añaden
-  una letra (1.9.0.a).
+- Versionado: funciones nuevas suben la versión (1.10.0); correcciones añaden
+  una letra (1.10.0.a). El número de cada release lo marca Infinito (`version`
+  en `main.go`). Infinito Avatares tiene su propia versión (`avatarVersion`):
+  si cambia en una release, es la de la release con una letra (1.11.0.a); si
+  no cambia, conserva la anterior y su copia se adjunta igualmente. El APK de
+  avatares recibe `-PavatarVersion` y `infinito-avatares version` la muestra.
 
 ## 7. Variables de entorno
 

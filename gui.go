@@ -222,6 +222,9 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		go c.Refresh()
 		st := c.Status()
 		st.Editor = g.Editor
+		if g.Editor {
+			st.Version = avatarVersion
+		}
 		writeJSON(w, st)
 	case "history":
 		h := c.History()
