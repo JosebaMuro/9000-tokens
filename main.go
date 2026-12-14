@@ -113,7 +113,12 @@ func main() {
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":
+		if avatarExe() {
+			fmt.Println("infinito-avatares", avatarVersion)
+			return
+		}
 		fmt.Println("infinito", version)
+		fmt.Println("infinito-avatares", avatarVersion)
 	case "help", "h":
 		fmt.Printf(usage, version)
 	default:
@@ -218,7 +223,7 @@ func runAvatarEditor(cfg *Config, open bool) {
 		fmt.Fprintln(os.Stderr, "No pude abrir el puerto del editor de avatares:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Infinito %s: editor de avatares en %s\n", version, url)
+	fmt.Printf("Infinito Avatares %s: editor de avatares en %s\n", avatarVersion, url)
 	if open {
 		if err := openURL(url); err != nil {
 			fmt.Println("Ábrelo en tu navegador:", url)

@@ -118,3 +118,17 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
   editor y crea un avatar (Linux y Windows).
 - `scripts/apk-avatares-test.sh` (emulador API 30 y 35/16 KB): abre el APK,
   comprueba `editor:true`, crea, exporta y rehace un avatar.
+
+## Versiones
+
+El número de la release es la versión de Infinito (`version` en main.go).
+Infinito Avatares tiene la suya en `avatarVersion` (avatar.go):
+
+- Si en una release cambia algo de los avatares, `avatarVersion` pasa a ser
+  la versión de esa release con una letra: 1.9.0 → **1.9.0.a**; en la 1.10.0,
+  1.10.0.a; si vuelve a cambiar en un arreglo, la letra siguiente.
+- Si no cambia, se deja igual: la release lleva una copia de la misma app.
+
+La muestran `infinito-avatares version`, el editor (`/app/api/state`
+devuelve `version` = avatarVersion en modo editor y `avatar_version` siempre)
+y el `versionName` del APK de avatares, que Gradle lee de avatar.go.

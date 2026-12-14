@@ -591,29 +591,30 @@ func (c *Core) Install() {
 
 // Status es el estado que muestran la GUI y la TUI.
 type Status struct {
-	Installed  bool       `json:"installed"`
-	Running    bool       `json:"running"`
-	OK         bool       `json:"ok"`
-	Models     int        `json:"models"`
-	Error      string     `json:"error,omitempty"`
-	Installing bool       `json:"installing"`
-	Progress   float64    `json:"progress"`
-	InstallErr string     `json:"install_error,omitempty"`
-	HasPack    bool       `json:"has_pack"`
-	Outdated   bool       `json:"outdated"`
-	Busy       string     `json:"busy,omitempty"`
-	Dashboard  string     `json:"dashboard"`
-	Model      string     `json:"model"`
-	Reasoning  string     `json:"reasoning"`
-	FilesDir   string     `json:"files_dir"`
-	Version    string     `json:"version"`
-	Editor     bool       `json:"editor,omitempty"`
-	Project    string     `json:"project"`
-	ProjectID  string     `json:"project_id"`
-	Workspace  string     `json:"workspace"`
-	Agent      bool       `json:"agent"`
-	Approval   *ToolEvent `json:"approval,omitempty"`
-	Notice     *Notice    `json:"notice,omitempty"` // último aviso (tareas, notify)
+	Installed     bool       `json:"installed"`
+	Running       bool       `json:"running"`
+	OK            bool       `json:"ok"`
+	Models        int        `json:"models"`
+	Error         string     `json:"error,omitempty"`
+	Installing    bool       `json:"installing"`
+	Progress      float64    `json:"progress"`
+	InstallErr    string     `json:"install_error,omitempty"`
+	HasPack       bool       `json:"has_pack"`
+	Outdated      bool       `json:"outdated"`
+	Busy          string     `json:"busy,omitempty"`
+	Dashboard     string     `json:"dashboard"`
+	Model         string     `json:"model"`
+	Reasoning     string     `json:"reasoning"`
+	FilesDir      string     `json:"files_dir"`
+	Version       string     `json:"version"`
+	Editor        bool       `json:"editor,omitempty"`
+	AvatarVersion string     `json:"avatar_version,omitempty"`
+	Project       string     `json:"project"`
+	ProjectID     string     `json:"project_id"`
+	Workspace     string     `json:"workspace"`
+	Agent         bool       `json:"agent"`
+	Approval      *ToolEvent `json:"approval,omitempty"`
+	Notice        *Notice    `json:"notice,omitempty"` // último aviso (tareas, notify)
 }
 
 // Refresh comprueba si FreeLLMAPI responde (como mucho cada 2 s).
