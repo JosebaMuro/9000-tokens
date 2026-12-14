@@ -98,3 +98,11 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
 | `INFINITO_GUI_PORT` | Puerto del editor de avatares |
 | `INFINITO_FREELLMAPI_PORT` | Puerto de FreeLLMAPI en una configuración nueva |
 | `INFINITO_FFMPEG` | Ruta de ffmpeg para los clips MP4 |
+
+## Código fuente en la release
+
+Cada release adjunta el código fuente de las dos apps, generado con
+`git archive` del commit publicado: `infinito-<versión>-codigo-fuente.tar.gz`
+y `.zip`, e `infinito-avatares-<avatarVersion>-codigo-fuente.tar.gz` y `.zip`.
+Es el mismo código: Infinito Avatares es el mismo binario con otro nombre
+(o el sabor `avatares` del APK).
