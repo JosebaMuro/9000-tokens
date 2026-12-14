@@ -212,6 +212,14 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Files  bool          `json:"files"`
 		Path   string        `json:"path"`
 		Who    string        `json:"who"`
+		Custom *struct {
+			ID          string   `json:"id"`
+			Name        string   `json:"name"`
+			Kind        string   `json:"kind"`
+			Description string   `json:"description"`
+			Motion      string   `json:"motion"`
+			Triggers    []string `json:"triggers"`
+		} `json:"custom"`
 	}
 	if r.Method == http.MethodPost {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil && !errors.Is(err, context.Canceled) && err.Error() != "EOF" {
@@ -305,6 +313,25 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, res)
 				return
 			}
+		case "custom":
+			if in.Custom == nil {
+				err = errors.New("falta el estado")
+				break
+			}
+			cu := in.Custom
+			var notes []string
+			_, notes, err = c.GenerateCustomState(r.Context(), in.ID, CustomStateSpec{ID: cu.ID, Name: cu.Name, Kind: cu.Kind, Description: cu.Description, Motion: cu.Motion, Triggers: cu.Triggers}, AvatarCreateOpts{Format: in.Level, AI: in.Answer == "ia"})
+			if err == nil {
+				res := avatarsJSON(c)
+				if notes == nil {
+					notes = []string{}
+				}
+				res["notes"] = notes
+				writeJSON(w, res)
+				return
+			}
+		case "delcustom":
+			err = RemoveCustomState(in.ID, in.Kind)
 		case "delete":
 			if err = DeleteAvatar(in.ID); err == nil {
 				if b, u := c.avatarIDs(); b == in.ID || u == in.ID {
@@ -598,7 +625,7 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 
 func avatarsJSON(c *Core) map[string]any {
 	b, u := c.avatarIDs()
-	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback}
+	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds}
 }
 
 // serveAvatar sirve /app/avatars/<id>/<archivo>.

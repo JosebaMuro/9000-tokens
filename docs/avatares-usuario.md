@@ -94,3 +94,24 @@ Elige un avatar de la lista. Verás el clip en grande y botones para:
   marcha y que tiene algún proveedor de imágenes con clave. Si falla una
   pose, se usa la imagen original y te lo dice.
 - **El puerto 8687 está ocupado**: cierra la otra copia del editor.
+
+## Escenas, situaciones, estados de ánimo y sentimientos
+
+Además de los siete estados de Muse, cada avatar puede tener los tuyos. En el
+editor, abajo del todo, está «Escenas, situaciones y estados de ánimo»:
+
+1. Elige el **tipo**: estado de ánimo, sentimiento, situación o escena.
+2. Ponle un **nombre** («Alegre», «Nostalgia», «En la playa»…) y, si quieres,
+   una **descripción** de lo que quieres ver.
+3. El **movimiento** se elige solo según la descripción (alegría, tristeza,
+   enfado, sorpresa, calma, amor, miedo, orgullo, cansancio, fiesta,
+   pensativo o escena), o lo eliges tú.
+4. Escribe las **palabras clave** que lo activan en el chat (el nombre ya
+   cuenta).
+5. Pulsa **Crear** (se anima en tu equipo, sin IA) o **Crear con IA** (la IA
+   dibuja antes una pose con esa emoción o en esa escena; necesita internet).
+
+Cada uno se puede rehacer, editar o borrar. Van dentro del paquete al
+exportar y se recuperan al importarlo en Infinito. En el chat, cuando la IA
+termina de responder, si tu mensaje o su respuesta dicen alguna de sus
+palabras clave, el avatar reproduce ese estado una vez en lugar de «¡Hecho!».

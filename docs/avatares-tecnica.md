@@ -144,3 +144,22 @@ en un disco con borde rojo y halo blanco sobre el fondo oscuro de Infinito:
   `build-msi.sh` lo pasa como `IconAv`).
 - Editor web: `gui/avatares-icono.png`, servido en `/app/avatares-icono.png`
   como favicon cuando se abre en modo editor.
+
+## Estados propios (escenas y estados de ánimo)
+
+`avatar_custom.go`. En `avatar.json` van en `custom_states` (campo extra; un
+lector de Muse lo ignora): `id`, `name`, `kind` (animo, sentimiento,
+situacion, escena), `description`, `motion`, `triggers`, `clip`
+(`animations/x-<id>.<mp4|gif>`) y `pose` (`poses/<id>.png`, la imagen de la
+IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
+
+- Movimientos en `customMotions` (pose + adorno por fotograma, igual que los
+  de Muse). `guessMotion` elige por palabras de la descripción.
+- `GenerateCustomState` crea o rehace; con IA pide la pose a FreeLLMAPI
+  (`/images/generations` con `image`) con `customPrompt`; sin IA reutiliza la
+  pose guardada si la hay. `RemoveCustomState` borra el estado y sus archivos.
+- API: `POST /app/api/avatar` con `what: "custom"` (`custom: {id, name, kind,
+  description, motion, triggers}`, `level` = formato, `answer: "ia"`) y
+  `what: "delcustom"` (`kind` = id). `GET avatars` devuelve `motions` y `kinds`.
+- GUI: `avMood` busca las palabras clave en el último mensaje y la respuesta;
+  si encaja, `avOnce("x-<id>")` en lugar de `milestone_level_up`.

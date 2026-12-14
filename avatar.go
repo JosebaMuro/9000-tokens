@@ -69,6 +69,9 @@ type Avatar struct {
 	Created time.Time         `json:"created"`
 	// Rev cambia cada vez que se guarda (para que la GUI no use clips viejos de la caché).
 	Rev int64 `json:"rev,omitempty"`
+	// Custom: escenas, situaciones, estados de ánimo y sentimientos propios,
+	// además de los estados fijos de Muse (avatar_custom.go).
+	Custom []CustomState `json:"custom_states,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -77,6 +80,9 @@ func avatarsDir() string { return filepath.Join(configDir(), "avatares") }
 
 // Clip devuelve el archivo del clip para un estado, con los respaldos de Muse.
 func (a *Avatar) Clip(state string, dark bool) string {
+	if cs := a.custom(state); cs != nil {
+		return cs.Clip
+	}
 	for s, n := state, 0; s != "" && n < 5; s, n = avatarFallback[s], n+1 {
 		if dark {
 			if f := a.Dark[s]; f != "" {
@@ -366,6 +372,11 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 				a.Dark[s] = f
 			}
 		}
+		for _, cs := range man.Custom {
+			if validCustomID(cs.ID) && (cs.Clip == "" || byRel[cs.Clip].rel != "") {
+				a.Custom = append(a.Custom, cs)
+			}
+		}
 	} else {
 		var stills, unnamed []string
 		for r := range byRel {
@@ -472,6 +483,24 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 	}{{a.States, ""}, {a.Dark, "-dark"}} {
 		for s, src := range m.m {
 			if m.m[s], err = put(src, "animations/"+strings.ReplaceAll(s, "_", "-")+m.suff); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if len(a.Custom) > 0 {
+		_ = os.MkdirAll(filepath.Join(dir, "poses"), 0o755)
+	}
+	for i := range a.Custom {
+		cs := &a.Custom[i]
+		if cs.Clip != "" {
+			if cs.Clip, err = put(cs.Clip, "animations/x-"+cs.ID); err != nil {
+				return nil, err
+			}
+		}
+		if cs.Pose != "" {
+			if byRel[cs.Pose].rel == "" {
+				cs.Pose = ""
+			} else if cs.Pose, err = put(cs.Pose, "poses/"+cs.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -679,6 +708,9 @@ func ExportAvatar(id string) (string, error) {
 	files := []string{a.Still}
 	for _, s := range avatarStates {
 		files = append(files, a.States[s], a.Dark[s])
+	}
+	for _, cs := range a.Custom {
+		files = append(files, cs.Clip, cs.Pose)
 	}
 	for _, f := range files {
 		if f != "" && !seen[f] {
