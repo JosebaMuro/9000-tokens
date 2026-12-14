@@ -1,5 +1,19 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.9.0: **editor de avatares y app aparte para crearlos**.
+
+- **Nuevo APK `infinito-avatares-android-arm64.apk` («Infinito Avatares»)**:
+  solo el editor y generador de avatares animados (formato Meta Muse), con el
+  mismo binario y el mismo FreeLLMAPI dentro que la app principal. Crea y
+  anima sin internet; la IA solo si la pides (se instala y arranca sola la
+  primera vez). Se puede tener abierta a la vez que la app principal.
+- **Editor**: ver cada estado, rehacer uno o todos (MP4 o GIF, sin IA),
+  rehacer con poses de IA, poner tu propio clip en un estado (también el de
+  modo oscuro), quitar un clip, cambiar la imagen, renombrar, exportar y
+  borrar. En la app principal: Ajustes → Avatares animados → «Abrir el editor».
+- En el PC: `infinito avatares` abre solo el editor (en el puerto siguiente
+  al de la GUI).
+
 Novedades de la 1.7.0: **avatares animados como los de Meta Muse**.
 
 - **Formato Muse**: un avatar es una imagen fija y un clip por estado

@@ -95,6 +95,27 @@ falla en una pose, se usa la imagen original.
   `/avatar grande`, el propio clip dibujado con bloques de color (los GIF se
   leen directamente; los MP4 necesitan ffmpeg).
 
+- **Editor de avatares** (1.9.0): en la GUI, Ajustes → «Abrir el editor de
+  avatares», o la app aparte (ver abajo). Para cada avatar puedes ver cada
+  estado, **rehacer** uno o todos (sin IA, en MP4 o GIF), rehacerlos **con
+  poses de IA**, **poner un clip propio** en un estado (también la variante
+  oscura), **quitar** un clip para que use el de respaldo, **cambiar la
+  imagen**, renombrar, exportar y borrar.
+
+## App aparte: Infinito Avatares (1.9.0)
+
+Además del APK principal hay un segundo APK, `infinito-avatares-android-arm64.apk`,
+que solo es el editor y generador de avatares. Lleva **el mismo binario y el
+mismo FreeLLMAPI dentro** que la app principal, así que funciona igual: sin
+internet para crear y animar, y con IA (FreeLLMAPI) solo si la pides. La IA no
+se instala ni se arranca hasta que la usas por primera vez.
+
+- Se instala junto a la app principal (es otra app: «Infinito Avatares») y
+  pueden estar abiertas a la vez: usa sus propios puertos (8687 y 3002).
+- Sus avatares son suyos. Para pasarlos a la app principal: **Exportar**
+  (se guarda en Descargas/Infinito) y en la app principal **Importar** ese .zip.
+- En el PC lo mismo es `infinito avatares`.
+
 Comandos de la TUI:
 
 ```

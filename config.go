@@ -55,13 +55,19 @@ type Config struct {
 }
 
 func defaultConfig() *Config {
-	return &Config{
+	c := &Config{
 		GUIPort:    8686,
 		FreeLLMAPI: Backend{ID: "freellmapi", Name: "FreeLLMAPI", URL: "http://localhost:3001", Dashboard: "http://localhost:3001"},
 		ChatModel:  "auto",
 		Reasoning:  "medio",
 		ChatSystem: "Eres un asistente útil. Responde en español.",
 	}
+	// El APK de avatares usa su propio FreeLLMAPI en otro puerto para poder
+	// funcionar a la vez que el APK principal.
+	if p := os.Getenv("INFINITO_FREELLMAPI_PORT"); p != "" {
+		c.FreeLLMAPI.URL, c.FreeLLMAPI.Dashboard = "http://localhost:"+p, "http://localhost:"+p
+	}
+	return c
 }
 
 func randHex(n int) string {

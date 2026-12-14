@@ -60,6 +60,8 @@ type Avatar struct {
 	Dark    map[string]string `json:"dark,omitempty"`  // variantes para el modo oscuro
 	Source  string            `json:"source,omitempty"`
 	Created time.Time         `json:"created"`
+	// Rev cambia cada vez que se guarda (para que la GUI no use clips viejos de la caché).
+	Rev int64 `json:"rev,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -89,7 +91,8 @@ func LoadAvatar(id string) (*Avatar, error) {
 	if !validAvatarID(id) {
 		return nil, fmt.Errorf("avatar no válido: %q", id)
 	}
-	b, err := os.ReadFile(filepath.Join(avatarsDir(), id, "avatar.json"))
+	mp := filepath.Join(avatarsDir(), id, "avatar.json")
+	b, err := os.ReadFile(mp)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, fmt.Errorf("no existe el avatar %q", id)
@@ -101,6 +104,9 @@ func LoadAvatar(id string) (*Avatar, error) {
 		return nil, fmt.Errorf("avatar.json de %s no es válido: %v", id, err)
 	}
 	a.ID = id
+	if st, err := os.Stat(mp); err == nil {
+		a.Rev = st.ModTime().UnixNano()
+	}
 	if a.States == nil {
 		a.States = map[string]string{}
 	}
@@ -155,7 +161,7 @@ func RenameAvatar(id, name string) error {
 }
 
 func (a *Avatar) save() error {
-	a.Format, a.Version = avatarFormat, 1
+	a.Format, a.Version, a.Rev = avatarFormat, 1, 0
 	b, _ := json.MarshalIndent(a, "", "  ")
 	return os.WriteFile(filepath.Join(avatarsDir(), a.ID, "avatar.json"), b, 0o644)
 }

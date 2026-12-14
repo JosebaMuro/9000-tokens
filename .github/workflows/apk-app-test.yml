@@ -52,7 +52,7 @@ jobs:
           go build -o host .
           mkdir -p android/app/src/main/jniLibs/x86_64
           ./host pack pk inf android/app/src/main/jniLibs/x86_64/libinfinito.so
-          gradle -p android assembleDebug -Pabis=x86_64 -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
+          gradle -p android assembleChatDebug -Pabis=x86_64 -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -65,4 +65,4 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           disable-animations: true
-          script: bash scripts/apk-app-test.sh android/app/build/outputs/apk/debug/app-debug.apk
+          script: bash scripts/apk-app-test.sh android/app/build/outputs/apk/chat/debug/app-chat-debug.apk

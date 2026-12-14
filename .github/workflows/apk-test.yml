@@ -2,7 +2,7 @@ name: apk-test
 on:
   workflow_dispatch:
   push:
-    paths: ["android/**", "scripts/apk-test.sh", "scripts/check-apk-pack.py", ".github/workflows/apk-test.yml"]
+    paths: ["android/**", "scripts/apk-test.sh", "scripts/apk-avatares-test.sh", "gui/**", "avatar*.go", "scripts/check-apk-pack.py", ".github/workflows/apk-test.yml"]
 jobs:
   # FreeLLMAPI va pegado al final de libinfinito.so: el APK tiene que
   # conservarlo tal cual (sin strip). Prueba rápida, sin emulador.
@@ -36,8 +36,10 @@ jobs:
           PY
           cp "$lib" "$RUNNER_TEMP/original.so"
           gradle -p android assembleRelease -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
-          python3 scripts/check-apk-pack.py android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/original.so"
-          python3 scripts/check-16k.py android/app/build/outputs/apk/release/app-release.apk
+          for f in chat avatares; do
+            python3 scripts/check-apk-pack.py android/app/build/outputs/apk/$f/release/app-$f-release.apk "$RUNNER_TEMP/original.so"
+            python3 scripts/check-16k.py android/app/build/outputs/apk/$f/release/app-$f-release.apk
+          done
   emulador:
     runs-on: ubuntu-24.04
     strategy:
@@ -67,7 +69,8 @@ jobs:
           # -R 16384: en x86_64 Go alinea a 4 KB; en arm64 ya usa 64 KB.
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -R 16384" -o android/app/src/main/jniLibs/x86_64/libinfinito.so .
           gradle -p android assembleDebug -Pabis=x86_64 -PndkVersion="$(basename "$ANDROID_NDK_LATEST_HOME")" --no-daemon
-          python3 scripts/check-16k.py android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/check-16k.py android/app/build/outputs/apk/chat/debug/app-chat-debug.apk
+          python3 scripts/check-16k.py android/app/build/outputs/apk/avatares/debug/app-avatares-debug.apk
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -80,7 +83,7 @@ jobs:
           disable-animations: true
           ram-size: 4096M
           heap-size: 512M
-          script: bash scripts/apk-test.sh android/app/build/outputs/apk/debug/app-debug.apk
+          script: bash scripts/apk-test.sh android/app/build/outputs/apk/chat/debug/app-chat-debug.apk && bash scripts/apk-avatares-test.sh android/app/build/outputs/apk/avatares/debug/app-avatares-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
