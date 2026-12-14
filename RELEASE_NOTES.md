@@ -1,5 +1,22 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.11.0: **la acción que representa cada escena o situación del avatar**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- Al añadir una situación, escena, estado de ánimo o sentimiento hay un
+  campo **«Acción a representar (prompt)»**: describes lo que hace el avatar
+  («baila y sopla las velas de una tarta», «saluda con la mano mientras
+  sonríe»…). Con «Crear con IA» la pose se dibuja haciendo esa acción; sin
+  IA, la acción ayuda a elegir el movimiento (más acciones reconocidas:
+  saltar, brindar, aplaudir, caminar, mirar…). Se guarda con el avatar, se
+  puede editar y va en el paquete exportado.
+- **Versiones**: Infinito **1.11.0** e Infinito Avatares **1.11.0.a**.
+- **Código fuente** de las dos apps:
+  `infinito-1.11.0-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.11.0.a-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.10.0: **el ordenador de la IA, mejorado**.
 
 - **Aislamiento (sandbox)**: los comandos de la IA se ejecutan en una caja
