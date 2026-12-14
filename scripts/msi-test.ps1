@@ -24,7 +24,7 @@ Msiexec "/i `"$Msi`" /qn /norestart /l*v `"$log\install.log`"" "$log\install.log
 if (-not (Test-Path $exe)) { Fallo "no está $exe" }
 & $exe version
 if ($LASTEXITCODE -ne 0) { Fallo "infinito.exe version terminó con $LASTEXITCODE" }
-foreach ($s in 'Infinito.lnk', 'Infinito (GUI).lnk', 'Infinito (TUI).lnk') {
+foreach ($s in 'Infinito.lnk', 'Infinito (GUI).lnk', 'Infinito (TUI).lnk', 'Infinito Avatares.lnk') {
   if (-not (Test-Path (Join-Path $menu $s))) { Fallo "falta el acceso del menú Inicio $s" }
 }
 if (-not (Test-Path $desk)) { Fallo "falta el acceso del escritorio" }

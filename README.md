@@ -55,6 +55,20 @@ En [Releases](../../releases) hay dos versiones por sistema:
 | Linux ARM64 | `infinito-linux-arm64` | `infinito-linux-arm64-ligero` |
 | Android (Termux) | `infinito-android-termux-arm64` | `infinito-android-termux-arm64-ligero` |
 
+Infinito Avatares (editor y generador de avatares) tiene los mismos binarios:
+
+| Sistema | Completa | Ligera |
+| --- | --- | --- |
+| **Android (app)** | `infinito-avatares-android-arm64.apk` | |
+| Windows x64 | `infinito-avatares-win-x64.exe` (y acceso «Infinito Avatares» en el MSI) | `infinito-avatares-win-x64-ligero.exe` |
+| Linux x64 | `infinito-avatares-linux-x64` | `infinito-avatares-linux-x64-ligero` |
+| Linux ARM64 | `infinito-avatares-linux-arm64` | `infinito-avatares-linux-arm64-ligero` |
+| Android (Termux) | `infinito-avatares-android-termux-arm64` | `infinito-avatares-android-termux-arm64-ligero` |
+
+Cada release incluye también la documentación de las dos apps:
+`infinito-usuario.md`, `infinito-tecnica.md`, `avatares-usuario.md` y
+`avatares-tecnica.md` (las mismas que en la carpeta [docs/](docs/)).
+
 En Android, lo más fácil es el APK: se instala como cualquier app, al abrirlo
 eliges la app visual o la terminal (con teclas extra: Esc, Tab, Ctrl,
 flechas, zoom) y sigue funcionando en segundo plano. Se instala fuera de
