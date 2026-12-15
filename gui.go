@@ -646,7 +646,7 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 func avatarsJSON(c *Core) map[string]any {
 	b, u := c.avatarIDs()
 	on, voice := c.AvatarVoice()
-	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds,
+	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "" || (c != nil && c.runtimePending()), "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds,
 		"voice": map[string]any{"on": on, "name": voice, "voices": avatarVoices}}
 }
 

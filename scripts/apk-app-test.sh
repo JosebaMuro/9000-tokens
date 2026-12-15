@@ -34,6 +34,17 @@ AV=$(curl -s -m 600 -H "X-Token: $TOK" -F mode=create -F name=Prueba -F format=m
 echo "avatar: $(echo "$AV" | head -c 800)"
 echo "$AV" | grep -q '"created"' && echo "$AV" | grep -q 'idle[^"]*\.mp4' || { echo "FALLO: el generador de avatares no ha hecho los clips MP4 con el ffmpeg incluido"; ok=0; }
 RA "ls -la files/config/avatares/*/animations 2>/dev/null | head -20"
+# Actualizar la app: con un paquete instalado más viejo (sin ffmpeg), al
+# abrirla tiene que instalar el nuevo sola, sin pulsar «Actualizar».
+RA "rm -f files/infinito/runtime/termux/usr/bin/ffmpeg && echo {\\\"built\\\":\\\"viejo\\\"} > files/infinito/pack.json && cat files/infinito/pack.json"
+adb shell am force-stop app.infinito.tui; sleep 2
+adb shell am start -W -n app.infinito.tui/.ChooserActivity; sleep 4; tap_text "Aplicación"
+up=0
+for i in $(seq 1 30); do
+  sleep 10
+  RA "test -x files/infinito/runtime/termux/usr/bin/ffmpeg && ! grep -q viejo files/infinito/pack.json && echo LISTO" | grep -q LISTO && { up=1; break; }
+done
+[ $up = 1 ] && echo "actualización: el paquete nuevo (con ffmpeg) se instaló solo" || { echo "FALLO: al actualizar la app no se instaló el paquete nuevo con ffmpeg"; ok=0; }
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -40
 RA "for f in files/infinito/logs/*.log; do echo \"--- \$f\"; tail -60 \$f; done"
 adb logcat -d | grep -E "Infinito|libinfinito|node|avc: denied|SIGSYS|seccomp|AndroidRuntime" | tail -80

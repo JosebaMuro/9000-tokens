@@ -16,7 +16,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.13.0"
+var version = "1.13.0.a"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -214,6 +214,7 @@ func runAvatarEditor(cfg *Config, open bool) {
 	core := NewCore(cfg, apps)
 	srv := NewGUIServer(cfg, core)
 	srv.Editor = true
+	core.BootRuntime()
 	srv.Port = cfg.GUIPort + 1
 	if p, err := strconv.Atoi(os.Getenv("INFINITO_GUI_PORT")); err == nil && p > 0 && p < 65536 {
 		srv.Port = p
