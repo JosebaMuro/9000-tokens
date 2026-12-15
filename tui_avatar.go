@@ -9,7 +9,6 @@ import (
 	"image/draw"
 	"image/gif"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -182,7 +181,7 @@ func clipImagesSize(p string, n, side int) []image.Image {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ff, "-loglevel", "error", "-i", p, "-vf", fmt.Sprintf("fps=6,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", side, side, side, side),
+	cmd := ffmpegCommand(ctx, ff, "-loglevel", "error", "-i", p, "-vf", fmt.Sprintf("fps=6,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", side, side, side, side),
 		"-frames:v", fmt.Sprint(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-")
 	raw, err := cmd.Output()
 	if err != nil {

@@ -65,7 +65,12 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
    `renderFrame` transforma con muestreo bilineal (RGBA premultiplicado).
 4. Codifica:
    - **MP4**: `ffmpeg -f rawvideo -pix_fmt rgba … -c:v libx264 -pix_fmt yuv420p
-     -movflags +faststart`, 480×480 a 25 fps (`ffmpegPath`, `INFINITO_FFMPEG`).
+     -movflags +faststart`, 480×480 a 25 fps (`ffmpegPath`, `INFINITO_FFMPEG`). Orden de búsqueda:
+     `INFINITO_FFMPEG`, el ffmpeg del PATH (no en la app de Android) y el
+     incluido en el paquete de Android (`<datos>/runtime/termux/usr/bin/ffmpeg`,
+     de Termux con todas sus bibliotecas; se ejecuta con el `LD_LIBRARY_PATH`
+     del paquete, `ffmpegCommand`). `scripts/prune-termux.sh` quita lo que
+     ffmpeg no enlaza (libLLVM, Vulkan por software, `.a`).
    - **GIF**: paleta de 256 colores por corte de mediana sobre todos los
      fotogramas, tabla de 15 bits y sin tramado (para que no «hierva»),
      320×320 a 15 fps.

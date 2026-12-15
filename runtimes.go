@@ -61,6 +61,18 @@ func bundledGit() string {
 	return ""
 }
 
+// bundledFFmpeg: el ffmpeg de Termux que viene en el paquete de Android
+// (lo usa el generador de avatares para los clips MP4).
+func bundledFFmpeg() string {
+	if !isTermuxRuntime() {
+		return ""
+	}
+	if c := filepath.Join(termuxUsr(), "bin", "ffmpeg"); isFile(c) {
+		return c
+	}
+	return ""
+}
+
 // runtimeBinDirs son las carpetas que se añaden al final del PATH.
 func runtimeBinDirs() []string {
 	var out []string
@@ -183,6 +195,9 @@ func Runtimes() []Runtime {
 		out = append(out, Runtime{Name: "git", Path: "infinito git (integrado, go-git)", Bundled: true})
 	} else {
 		add("git", sysGit, gitBundled)
+	}
+	if ff := ffmpegPath(); ff != "" {
+		out = append(out, Runtime{Name: "ffmpeg", Path: ff, Bundled: ff == bundledFFmpeg()})
 	}
 	return out
 }

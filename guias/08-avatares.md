@@ -75,8 +75,8 @@ el nombre de cada archivo (también `idle-and-connecting`, `working-and-waiting`
 tu equipo con un movimiento distinto para cada estado: respira en reposo, se
 mece y salen puntos al pensar, chispas al crear, salto y confeti al terminar,
 satélites mientras espera. Los clips salen en **MP4 H.264 como los de Muse**
-si tienes ffmpeg (en Termux: `pkg install ffmpeg`; en Windows, ffmpeg en el
-PATH) y si no, en **GIF animado**. No necesita internet.
+con ffmpeg (las apps de Android lo traen dentro; en Termux: `pkg install
+ffmpeg`; en Windows o Linux, ffmpeg en el PATH) y si no, en **GIF animado**. No necesita internet.
 
 **Con IA (opcional).** Solo si quieres que cambie de **postura** en cada
 estado: FreeLLMAPI redibuja la misma imagen pensando, creando y celebrando

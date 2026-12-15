@@ -27,6 +27,13 @@ done
 echo "$AUTH" | grep -q '"needsSetup":false' || { echo "FALLO: FreeLLMAPI sigue pidiendo la configuración inicial"; ok=0; }
 curl -s -m 60 -N -H "X-Token: $TOK" -X POST -d '{"text":"Hola"}' http://127.0.0.1:18686/app/api/chat | head -5
 curl -s -m 10 -H "X-Token: $TOK" http://127.0.0.1:18686/app/api/history | head -c 600; echo
+# ffmpeg incluido: el generador de avatares tiene que sacar clips MP4 dentro de la app.
+RA "LD_LIBRARY_PATH=files/infinito/runtime/termux/usr/lib files/infinito/runtime/termux/usr/bin/ffmpeg -hide_banner -version | head -1"
+FACE="$(dirname "$0")/../testdata/cara.jpg"
+AV=$(curl -s -m 600 -H "X-Token: $TOK" -F mode=create -F name=Prueba -F format=mp4 -F "file=@$FACE" http://127.0.0.1:18686/app/upload/avatar)
+echo "avatar: $(echo "$AV" | head -c 800)"
+echo "$AV" | grep -q '"created"' && echo "$AV" | grep -q 'idle[^"]*\.mp4' || { echo "FALLO: el generador de avatares no ha hecho los clips MP4 con el ffmpeg incluido"; ok=0; }
+RA "ls -la files/config/avatares/*/animations 2>/dev/null | head -20"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -40
 RA "for f in files/infinito/logs/*.log; do echo \"--- \$f\"; tail -60 \$f; done"
 adb logcat -d | grep -E "Infinito|libinfinito|node|avc: denied|SIGSYS|seccomp|AndroidRuntime" | tail -80

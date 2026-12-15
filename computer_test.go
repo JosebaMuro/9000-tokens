@@ -324,6 +324,9 @@ func TestScreenshotBrowser(t *testing.T) {
 func TestRuntimesAndShim(t *testing.T) {
 	_, core := agentCore(t)
 	rs := Runtimes()
+	if len(rs) > 0 && rs[len(rs)-1].Name == "ffmpeg" { // solo si hay ffmpeg
+		rs = rs[:len(rs)-1]
+	}
 	if len(rs) != 3 {
 		t.Fatalf("entornos: %+v", rs)
 	}

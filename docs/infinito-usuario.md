@@ -84,6 +84,9 @@ sus respuestas en voz alta (voz de FreeLLMAPI) y su avatar mueve la boca al
 ritmo del audio. Se quita o se cambia la voz en Ajustes → Avatares animados
 → «Voz del avatar»; el botón de altavoz de cada respuesta la lee otra vez.
 
+Desde la 1.13.0 la app de Android trae **ffmpeg** dentro, así que los clips
+de los avatares salen en MP4 (como los de Muse) sin instalar nada.
+
 ## 5. Dónde se guarda todo
 
 | Qué | Dónde |

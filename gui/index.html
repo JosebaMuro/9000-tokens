@@ -1291,7 +1291,7 @@ $('#avImg').onchange=e=>{
   dialog('Crear avatar animado',`<div class="avpick"><span class="av xl"><img src="${url}" alt=""></span><small>Se recorta en cuadrado y se anima en tu equipo con un movimiento para cada estado. No hace falta IA ni internet.</small></div>
     <div class="field"><label for="avName">Nombre</label><input class="input" id="avName" maxlength="60" value="${esc(f.name.replace(/\.[^.]+$/,''))}"></div>
     <div class="field"><label>Formato de los clips</label><div class="seg" id="avFmt"><button data-v="" class="on">Automático</button>${AV.ffmpeg?'<button data-v="mp4">MP4 (como Muse)</button>':''}<button data-v="gif">GIF</button></div>
-     <small>${AV.ffmpeg?'Automático = MP4 H.264, el formato de Muse.':'Sin ffmpeg los clips salen en GIF. Para MP4 instala ffmpeg (en Termux: pkg install ffmpeg).'}</small></div>
+     <small>${AV.ffmpeg?'Automático = MP4 H.264, el formato de Muse.':'Sin ffmpeg los clips salen en GIF. Para MP4 instala ffmpeg (en Termux: pkg install ffmpeg; en la app de Android ya viene incluido).'}</small></div>
     <label class="switchrow noeditor"><span>Usarlo para la IA</span><span class="sw"><input type="checkbox" id="avUseBot"${EDITOR?'':' checked'}><span></span></span></label>
     <label class="switchrow noeditor"><span>Usarlo como mi avatar</span><span class="sw"><input type="checkbox" id="avUseMe"><span></span></span></label>
     <label class="switchrow"><span>Poses distintas con IA (opcional)<small>Solo si quieres que cambie de postura en cada estado: FreeLLMAPI redibuja la imagen pensando, creando y celebrando. Tarda más y necesita internet.</small></span><span class="sw"><input type="checkbox" id="avAI"><span></span></span></label>

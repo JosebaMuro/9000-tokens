@@ -40,8 +40,9 @@ animados → Abrir el editor de avatares**.
 
 1. Pulsa **Crear desde una imagen** y elige una foto, un dibujo, una mascota…
 2. Ponle nombre y elige el formato de los clips:
-   - **Automático / MP4**: vídeo H.264, como Muse (necesita ffmpeg en el PC;
-     en Termux `pkg install ffmpeg`).
+   - **Automático / MP4**: vídeo H.264, como Muse (usa ffmpeg: en las apps de
+     Android ya viene dentro; en el PC hace falta tenerlo instalado y en
+     Termux vale `pkg install ffmpeg`).
    - **GIF**: funciona en todas partes (es lo que usa el APK).
 3. **Poses distintas con IA (opcional)**: si lo activas, la IA redibuja la
    imagen pensando, creando y celebrando, y opcionalmente en un **estilo**
@@ -94,7 +95,7 @@ Elige un avatar de la lista. Verás el clip en grande y botones para:
 
 ## 7. Problemas frecuentes
 
-- **«Para MP4 hace falta ffmpeg»**: elige GIF o instala ffmpeg.
+- **«Para MP4 hace falta ffmpeg»**: elige GIF o instala ffmpeg (en las apps de Android no debería salir: ffmpeg viene incluido desde la 1.13.0).
 - **La opción de IA falla**: revisa en **Inicio** que FreeLLMAPI está en
   marcha y que tiene algún proveedor de imágenes con clave. Si falla una
   pose, se usa la imagen original y te lo dice.

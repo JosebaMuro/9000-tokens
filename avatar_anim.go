@@ -61,18 +61,34 @@ func writePNG(p string, img image.Image) error {
 	return os.WriteFile(p, buf.Bytes(), 0o644)
 }
 
+// ffmpegPath: INFINITO_FFMPEG, el ffmpeg del sistema (salvo en la app de
+// Android, que no ve ninguno) o el que viene en el paquete de Infinito.
 func ffmpegPath() string {
 	if p := os.Getenv("INFINITO_FFMPEG"); p != "" {
 		return p
 	}
-	p, _ := exec.LookPath("ffmpeg")
-	return p
+	if !isTermuxRuntime() || isTermux() {
+		if p, _ := exec.LookPath("ffmpeg"); p != "" {
+			return p
+		}
+	}
+	return bundledFFmpeg()
+}
+
+// ffmpegCommand prepara una llamada a ffmpeg. El de Termux incluido en la
+// app de Android necesita sus bibliotecas (LD_LIBRARY_PATH del paquete).
+func ffmpegCommand(ctx context.Context, ff string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, ff, args...)
+	if ff != "" && ff == bundledFFmpeg() && isTermuxRuntime() {
+		cmd.Env = nodeEnv()
+	}
+	return cmd
 }
 
 func runQuiet(name string, args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := ffmpegCommand(ctx, name, args...)
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
 	if err := cmd.Run(); err != nil {
@@ -478,7 +494,7 @@ func encodeMP4(ff string, frames []*image.RGBA, fps int, out string) error {
 	n := frames[0].Bounds().Dx()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
+	cmd := ffmpegCommand(ctx, ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
 		"-s", fmt.Sprintf("%dx%d", n, n), "-r", fmt.Sprint(fps), "-i", "-",
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out)
 	stdin, err := cmd.StdinPipe()
@@ -518,7 +534,7 @@ func clipSetup(format string) (string, string, int, int, error) {
 		return "", "", 0, 0, errors.New("formato no válido: usa mp4 o gif")
 	}
 	if format == "mp4" && ff == "" {
-		return "", "", 0, 0, errors.New("para MP4 hace falta ffmpeg (en Termux: pkg install ffmpeg); elige GIF")
+		return "", "", 0, 0, errors.New("para MP4 hace falta ffmpeg (viene en el paquete completo de Infinito; en Termux también vale pkg install ffmpeg); elige GIF")
 	}
 	if format == "gif" {
 		return format, ff, 320, 15, nil
