@@ -7,7 +7,7 @@ on:
     inputs:
       binario:
         description: "Release del que tomar el paquete de Termux"
-        default: "v1.4.0.a"
+        default: "v1.12.0"
 jobs:
   emulador:
     runs-on: ubuntu-24.04
@@ -45,7 +45,8 @@ jobs:
           PY
           mkdir pk && zstd -d --long=31 -c pack.tar.zst | tar -x -C pk
           rm -rf pk/runtime/termux
-          TERMUX_ARCH=x86_64 python3 scripts/termux_fetch.py pk/runtime/termux nodejs-lts ca-certificates
+          TERMUX_ARCH=x86_64 python3 scripts/termux_fetch.py pk/runtime/termux nodejs-lts ca-certificates python git ffmpeg
+          bash scripts/prune-termux.sh pk/runtime/termux/usr
           # Como el APK real: GOOS=android (en x86_64 Go necesita cgo con el NDK).
           CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang" \
             CGO_ENABLED=1 GOOS=android GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o inf .

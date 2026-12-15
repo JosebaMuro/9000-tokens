@@ -38,12 +38,10 @@ case "$TARGET" in
     mv "$PACK/runtime/node-$NODE_VER-win-x64" "$PACK/runtime/node"
     GOOS=windows; GOARCH=amd64; EXE=".exe" ;;
   termux-arm64)
-    # Node, Python y git para la app de Android (en Termux se usan los de pkg).
-    $PY "$ROOT/scripts/termux_fetch.py" "$PACK/runtime/termux" nodejs-lts ca-certificates python git
-    rm -rf "$PACK"/runtime/termux/usr/lib/python3*/test "$PACK"/runtime/termux/usr/lib/python3*/idlelib \
-      "$PACK"/runtime/termux/usr/lib/python3*/tkinter "$PACK"/runtime/termux/usr/lib/python3*/turtledemo \
-      "$PACK"/runtime/termux/usr/share/doc "$PACK"/runtime/termux/usr/share/man "$PACK"/runtime/termux/usr/share/git-gui \
-      "$PACK"/runtime/termux/usr/share/gitk "$PACK"/runtime/termux/usr/include
+    # Node, Python, git y ffmpeg (clips MP4 del generador de avatares) para la
+    # app de Android; en Termux se usan los de pkg si los hay.
+    $PY "$ROOT/scripts/termux_fetch.py" "$PACK/runtime/termux" nodejs-lts ca-certificates python git ffmpeg
+    bash "$ROOT/scripts/prune-termux.sh" "$PACK/runtime/termux/usr"
     NODE_VER="termux-$(grep '^nodejs-lts ' "$PACK/runtime/termux/PACKAGES.txt" | cut -d' ' -f2)"
     # GOOS=android (no linux): Go evita así las llamadas al sistema que el
     # seccomp de Android 11 o anterior castiga con SIGSYS (pidfd, faccessat2…).

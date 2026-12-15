@@ -6,7 +6,8 @@ modificar, estos programas con sus propias licencias:
 | Programa | Licencia | Origen |
 | --- | --- | --- |
 | Node.js | MIT y otras (ver `runtime/node/LICENSE` tras instalar) | https://nodejs.org |
-| Node.js de Termux y sus bibliotecas (solo Android) | varias, ver `runtime/termux/PACKAGES.txt` | https://packages.termux.dev |
+| Node.js, Python y git de Termux y sus bibliotecas (solo Android) | varias, ver `runtime/termux/PACKAGES.txt` | https://packages.termux.dev |
+| ffmpeg de Termux y sus bibliotecas (libx264, libx265, libvpx…; solo Android), para los clips MP4 de los avatares | GPL 2.0 o posterior (compilado con x264/x265) y las de cada biblioteca, ver `runtime/termux/PACKAGES.txt`; código fuente en https://ffmpeg.org y https://github.com/termux/termux-packages | https://packages.termux.dev |
 | Termux terminal-view y terminal-emulator (solo el APK) | Apache 2.0 | https://github.com/termux/termux-app |
 | FreeLLMAPI y sus dependencias npm | MIT (FreeLLMAPI) | https://github.com/tashfeenahmed/freellmapi |
 
