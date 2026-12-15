@@ -358,17 +358,14 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 	featherEdges(base)
 	bg := borderColor(squareBase(src, 128))
 	m := customMotions[cs.Motion].m
-	nf := int(m.seconds * float64(fps))
-	frames := make([]*image.RGBA, nf)
-	for i := range frames {
-		t := float64(i) / float64(nf)
-		f := image.NewRGBA(image.Rect(0, 0, size, size))
-		renderFrame(f, base, bg, m.pose(t))
-		if m.overlay != nil {
-			m.overlay(f, t, color.RGBA{0x5b, 0x3f, 0xd6, 255})
-		}
-		frames[i] = f
+	face := a.Face
+	if cs.Pose != "" || o.AI {
+		face = detectFace(src)
+	} else if !a.FaceChecked {
+		ensureFace(a, src, false)
+		face = a.Face
 	}
+	frames := renderMotion(base, m, size, fps, bg, color.RGBA{0x5b, 0x3f, 0xd6, 255}, face, func(t float64) (float64, float64) { return customExpression(cs.Motion, t, m.seconds) })
 	if ctx.Err() != nil {
 		return nil, nil, ctx.Err()
 	}

@@ -79,6 +79,11 @@ según lo que hace la IA: despertando, en reposo, pensando, creando algo,
 (botón «Abrir el editor de avatares»). Detalles en
 [avatares-usuario.md](avatares-usuario.md).
 
+Desde la 1.12.0 el avatar **parpadea, mueve los labios y habla**: la IA lee
+sus respuestas en voz alta (voz de FreeLLMAPI) y su avatar mueve la boca al
+ritmo del audio. Se quita o se cambia la voz en Ajustes → Avatares animados
+→ «Voz del avatar»; el botón de altavoz de cada respuesta la lee otra vez.
+
 ## 5. Dónde se guarda todo
 
 | Qué | Dónde |

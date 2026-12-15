@@ -75,6 +75,11 @@ Elige un avatar de la lista. Verás el clip en grande y botones para:
 - **Quitar** el clip de un estado: pasará a usar el de respaldo.
 - **Cambiar la imagen** y después «Rehacer animaciones».
 - **Renombrar**, **Exportar** y **Borrar**.
+- **Ojos y boca**: marca a mano el ojo izquierdo, el derecho y la boca si
+  la detección automática no los encuentra o se equivoca (dibujos, perfiles,
+  gafas oscuras…). «Detectar solo» vuelve a buscarlos. Después pulsa
+  «Rehacer animaciones» para que los clips los usen.
+- **Probar la voz**: el avatar dice una frase moviendo los labios.
 
 ## 6. Importar y exportar (formato Muse)
 
@@ -119,3 +124,23 @@ Cada uno se puede rehacer, editar o borrar. Van dentro del paquete al
 exportar y se recuperan al importarlo en Infinito. En el chat, cuando la IA
 termina de responder, si tu mensaje o su respuesta dicen alguna de sus
 palabras clave, el avatar reproduce ese estado una vez en lugar de «¡Hecho!».
+
+## Parpadeo, labios y voz (1.12.0)
+
+Al crear o rehacer un avatar se buscan en la imagen los **ojos y la boca**
+(en tu equipo, sin IA). Con ellos los clips ya no solo se mueven: el avatar
+**parpadea** de forma natural en todos los estados, **mueve los labios**
+mientras piensa o crea algo, abre la boca al celebrar y sonríe al despertar.
+Las escenas y estados de ánimo propios también parpadean y gesticulan según
+su movimiento (sorpresa, alegría, cansancio…).
+
+**Voz**: en Infinito, la IA lee sus respuestas en voz alta y su avatar habla
+con ellas: la boca sigue el volumen del audio, parpadea al azar y mueve un
+poco la cabeza. Se configura en Ajustes → Avatares animados → «Voz del
+avatar» (activada por defecto; se puede quitar y elegir la voz). Cada
+respuesta tiene además un botón de altavoz para escucharla otra vez. La voz
+es la de FreeLLMAPI; si no responde, se usa la voz del sistema. En las dos
+apps, «Probar la voz» del editor hace hablar al avatar elegido.
+
+Si un avatar no parpadea ni mueve los labios, abre «Ojos y boca» en el
+editor, márcalos y pulsa «Rehacer animaciones».

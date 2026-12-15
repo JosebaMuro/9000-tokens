@@ -549,14 +549,30 @@ func writeClipFile(dir, rel, format, ff string, frames []*image.RGBA, fps int) e
 	return os.Rename(out+".tmp.mp4", out)
 }
 
-func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.RGBA) []*image.RGBA {
+func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.RGBA, face *FaceMarks) []*image.RGBA {
 	m := motions[state]
+	return renderMotion(base, m, size, fps, bg, accent, face, func(t float64) (float64, float64) { return expressionAt(state, t, m.seconds) })
+}
+
+// renderMotion dibuja los fotogramas de un movimiento; si se conoce la cara,
+// además parpadea y mueve la boca según expr (segundos → ojos, boca).
+func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RGBA, face *FaceMarks, expr func(float64) (float64, float64)) []*image.RGBA {
 	nf := int(m.seconds * float64(fps))
 	frames := make([]*image.RGBA, nf)
+	var work *image.RGBA
+	if face.valid() {
+		work = image.NewRGBA(base.Bounds())
+	}
 	for i := range frames {
 		t := float64(i) / float64(nf)
 		f := image.NewRGBA(image.Rect(0, 0, size, size))
-		renderFrame(f, base, bg, m.pose(t))
+		src := base
+		if work != nil {
+			open, mouth := expr(t * m.seconds)
+			faceFrame(work, base, face, open, mouth)
+			src = work
+		}
+		renderFrame(f, src, bg, m.pose(t))
 		if m.overlay != nil {
 			m.overlay(f, t, accent)
 		}
@@ -665,6 +681,7 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 		return nil, err
 	}
 	var plain *image.RGBA
+	ensureFace(a, src, false)
 	bg := borderColor(squareBase(src, 128))
 	accent := color.RGBA{0x5b, 0x3f, 0xd6, 255}
 	for _, st := range states {
@@ -676,9 +693,11 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 		}
 		o.say("Animando «" + avatarStateLabel[st] + "»…")
 		var base *image.RGBA
+		face := a.Face
 		if p, ok := poses[st]; ok {
 			base = squareBase(p, size)
 			featherEdges(base)
+			face = detectFace(p) // la pose de la IA tiene la cara en otro sitio
 		} else {
 			if plain == nil {
 				plain = squareBase(src, size)
@@ -686,7 +705,7 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 			}
 			base = plain
 		}
-		frames := renderClip(base, st, size, fps, bg, accent)
+		frames := renderClip(base, st, size, fps, bg, accent, face)
 		rel := "animations/" + strings.ReplaceAll(st, "_", "-") + "." + format
 		if old := a.States[st]; old != "" && old != rel {
 			_ = removeIfUnused(a, old, st)
@@ -830,6 +849,8 @@ func SetAvatarStill(id, name string, data []byte) error {
 		return err
 	}
 	a.Still = "avatar.png"
+	a.Face, a.FaceChecked = nil, false // otra imagen: otra cara
+	ensureFace(a, nil, true)
 	_ = name
 	return a.save()
 }

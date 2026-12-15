@@ -86,7 +86,8 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
 | Ruta | Uso |
 | --- | --- |
 | `GET /app/api/avatars` | Lista, `bot`, `user`, `ffmpeg`, estados y respaldos |
-| `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro) |
+| `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro), `face` (`face` = `{lx,ly,rx,ry,mx,my}` en fracciones del cuadrado, o vacío para detectar), `voice` (`on`, `name`) |
+| `POST /app/api/speak` | `{text}` → audio de FreeLLMAPI (`/v1/audio/speech`, `voice` de la configuración); limpia Markdown, código y enlaces y corta a ~1200 caracteres |
 | `POST /app/upload/avatar` (multipart) | `mode`: `import`, `create` (`name`, `format`, `ai`, `style`, `use`), `clip` (`id`, `state`, `dark`), `still` (`id`) |
 | `GET /app/avatars/<id>/<archivo>` | Archivos del avatar (CSP `sandbox`, `nosniff`) |
 
@@ -163,3 +164,38 @@ IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
   `what: "delcustom"` (`kind` = id). `GET avatars` devuelve `motions` y `kinds`.
 - GUI: `avMood` busca las palabras clave en el último mensaje y la respuesta;
   si encaja, `avOnce("x-<id>")` en lugar de `milestone_level_up`.
+
+## Cara: parpadeo, labios y voz (1.12.0)
+
+- **Detección** (`avatar_face.go`): copia de pigo v1.5.1 (MIT) en
+  `third_party/pigo`, con sus cascadas `facefinder` y `puploc` embebidas
+  (~1,5 MB). `detectFace` busca la cara en el cuadrado de `squareBase` (512
+  px, en grises), toma la mejor detección (Q·escala, Q ≥ 4), localiza las
+  pupilas con puploc (si caen donde se esperan; si no, por proporciones) y
+  pone la boca a una distancia entre ojos por debajo, afinada con
+  `mouthLine` (la banda de filas más oscura). Arreglos en la copia de
+  puploc: perturbaciones deterministas y mediana sobre las detecciones
+  reales (el original ordenaba todo el búfer y devolvía 0,0).
+- Los puntos se guardan en `avatar.json` como `face` (`lx`, `ly`, `rx`, `ry`,
+  `mx`, `my` en fracciones, `source` `detectada`/`manual`) y viajan en el
+  paquete exportado. Los manuales no se pisan al rehacer.
+- **Deformación** (`faceFrame`), antes de la transformación de cada
+  fotograma: `blinkEye` estira hacia abajo la piel del párpado superior
+  (conserva textura y maquillaje), la oscurece un poco y dibuja la línea de
+  las pestañas; `openMouth` baja el labio inferior y la mandíbula, sube un
+  poco el superior y pinta el hueco (con dientes si se abre mucho).
+- **Expresiones**: `expressionAt(estado, t, dur)` (parpadeos en todos,
+  sílabas en `working` y `making_something`, boca abierta en
+  `milestone_level_up`, abrir los ojos en `waking`) y
+  `customExpression(movimiento, t, dur)` para los estados propios. Con poses
+  de IA se detecta la cara en cada pose.
+- **En vivo** (`gui/index.html`, `lf*`): la misma deformación en JavaScript
+  sobre la imagen fija (256 px) en un `<canvas>`. Al hablar, el audio de
+  `/app/api/speak` pasa por un `AnalyserNode` (RMS → apertura de la boca),
+  parpadeos al azar cada 2–6 s y pequeños giros de cabeza. Sin audio de
+  FreeLLMAPI usa `speechSynthesis` con un ritmo de sílabas simulado.
+- **Configuración**: `avatar_sin_voz` (la voz está activada por defecto) y
+  `avatar_voz` (alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer o
+  vacío = la del proveedor).
+- Pruebas: `avatar_face_test.go` (detección sobre `testdata/cara.jpg`,
+  parpadeo y boca cambian la imagen, expresiones, limpieza del texto).

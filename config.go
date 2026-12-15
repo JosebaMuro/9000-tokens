@@ -49,6 +49,10 @@ type Config struct {
 	// del usuario; vacío = sin avatar.
 	AvatarBot  string `json:"avatar_ia,omitempty"`
 	AvatarUser string `json:"avatar_usuario,omitempty"`
+	// AvatarMute: la IA no lee sus respuestas en voz alta (por defecto sí
+	// habla cuando tiene avatar). AvatarVoiceName: voz de FreeLLMAPI.
+	AvatarMute      bool   `json:"avatar_sin_voz,omitempty"`
+	AvatarVoiceName string `json:"avatar_voz,omitempty"`
 	// Aislamiento de los comandos de la IA (1.8.0): "" = automático (si hay
 	// una caja lista), "si" = siempre (se prepara si hace falta), "no".
 	Sandbox string `json:"aislamiento,omitempty"`
