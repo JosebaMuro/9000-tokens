@@ -148,3 +148,14 @@ la IA dicen alguna de sus palabras clave, el avatar lo reproduce al terminar.
 
 Manual completo y documentación técnica: `docs/avatares-usuario.md` y
 `docs/avatares-tecnica.md` en el repositorio (también se publican en cada release).
+
+## Parpadeo, labios y voz (1.12.0)
+
+Los avatares creados desde una imagen ya **parpadean y mueven los labios**:
+Infinito encuentra los ojos y la boca en la foto (sin IA) y los anima en cada
+estado. Si no los encuentra, en el editor pulsa «Ojos y boca», márcalos y
+«Rehacer animaciones».
+
+La IA además **habla**: lee sus respuestas en voz alta y su avatar mueve la
+boca al ritmo de la voz. Actívalo, quítalo o elige la voz en Ajustes →
+Avatares animados → «Voz del avatar».

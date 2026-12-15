@@ -1,5 +1,29 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.12.0: **avatares que parpadean, mueven los labios y hablan**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- **Ojos y boca**: al crear o rehacer un avatar se encuentran los ojos y la
+  boca en la imagen, en tu equipo y sin IA. Si no se encuentran (o se
+  equivoca), el editor tiene «Ojos y boca» para marcarlos a mano.
+- **Expresiones naturales en los clips**: el avatar parpadea en todos los
+  estados, mueve los labios mientras piensa o crea algo, abre la boca al
+  celebrar y sonríe al despertar, como en Meta Muse. Las escenas y estados
+  de ánimo propios también parpadean y gesticulan. Pulsa «Rehacer
+  animaciones» en los avatares que ya tenías para aplicarlo.
+- **Voz**: la IA lee sus respuestas en voz alta con la voz de FreeLLMAPI (o
+  la del sistema si no responde) y su avatar habla con ella: la boca sigue el
+  audio, parpadea y mueve un poco la cabeza. Se activa, se quita y se elige
+  la voz en Ajustes → Avatares animados → «Voz del avatar», y cada respuesta
+  tiene un botón para escucharla. «Probar la voz» del editor hace hablar al
+  avatar en las dos apps.
+- **Versiones**: Infinito **1.12.0** e Infinito Avatares **1.12.0.a**.
+- **Código fuente** de las dos apps:
+  `infinito-1.12.0-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.12.0.a-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.11.0: **la acción que representa cada escena o situación del avatar**.
 
 En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el

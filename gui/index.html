@@ -228,7 +228,11 @@ pre.log{font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-all
 .ask code{display:block;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--surface);color:var(--on-surface);border-radius:8px;padding:8px 10px;margin:6px 0 10px}
 /* Avatares animados (formato Muse) */
 .av{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;border:0;padding:0;background:var(--primary-c);color:var(--on-primary-c);display:inline-grid;place-items:center;font-weight:500;font-size:18px;cursor:pointer;position:relative}
-.av img,.av video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.av img,.av video,.av canvas{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.av canvas.lf{transform-origin:50% 80%}
+.facepick{position:relative;max-width:min(72vw,360px);margin:8px auto;cursor:crosshair;touch-action:none}
+.facepick canvas{width:100%;display:block;border-radius:12px}
+.facepick i{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #e53935;pointer-events:none;font:700 10px/14px sans-serif;color:#fff;text-align:center;font-style:normal;background:#e53935a0}
 .av.sm{width:28px;height:28px;font-size:13px;cursor:default}
 .av.md{width:56px;height:56px;font-size:22px}
 .av.xl{width:132px;height:132px;font-size:48px;cursor:default}
@@ -483,6 +487,9 @@ body.editor .noeditor{display:none!important}
      <div id="sAvatars"></div>
      <div class="row" style="margin-top:8px"><button class="btn filled" id="avCreate"><svg class="i"><use href="#i-image"/></svg>Crear desde una imagen</button><button class="btn tonal" id="avImport"><svg class="i"><use href="#i-download"/></svg>Importar paquete</button></div>
      <small id="avNote"></small>
+     <div class="switchrow"><div>Voz del avatar<small>La IA lee sus respuestas en voz alta y su avatar mueve los labios y parpadea mientras habla. Usa la voz de FreeLLMAPI; si no responde, la del sistema.</small></div><label class="sw"><input type="checkbox" id="sVoice"><span></span></label></div>
+     <div class="field"><label for="sVoiceName">Voz</label><select id="sVoiceName"></select></div>
+     <div class="row"><button class="btn tonal" id="sVoiceTry"><svg class="i"><use href="#i-voice"/></svg>Probar la voz</button></div>
      <div class="row" style="margin-top:8px"><button class="btn text" data-go="avatars"><svg class="i"><use href="#i-edit"/></svg>Abrir el editor de avatares</button></div>
      <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov" style="display:none">
      <input type="file" id="avImg" accept="image/*,.webp" style="display:none">
@@ -699,6 +706,7 @@ function renderChat(){
       html+=`<div class="msg bot"><div class="bubble media">${m.files.map(f=>mediaHTML(f)+`<div class="fname">${esc(f)}</div>`).join('')}</div>
         <div class="meta">${esc(m.via||'')}${m.files.map(fileActs).join('')}</div></div>`;return}
     html+=`<div class="msg bot"><div class="bubble">${md(m.content)}</div><div class="meta">${botMini()}${esc(m.via||'')}
+      <button class="ib" title="Escuchar" data-speakmsg="${i}">${icon('i-voice')}</button>
       <button class="ib" title="Copiar" data-copymsg="${i}">${icon('i-copy')}</button>
       <button class="ib" title="Guardar como archivo" data-savemsg="${i}">${icon('i-save')}</button>${i===undoAt?`<button class="ib" title="Deshacer los cambios de la IA en la carpeta" data-undo="1">${icon('i-refresh')}</button>`:''}</div></div>`;
   });
@@ -762,6 +770,7 @@ $('#modeOff').onclick=()=>{setMode('');input.focus()};
 
 async function send(){
   const text=input.value.trim(); if(!text)return;
+  lfHush();
   input.value='';autosize();
   S.stick=true;
   if(S.mode){
@@ -794,9 +803,11 @@ async function send(){
   S.streaming=null;S.abort=null;S.partial='';S.live=[];
   await loadHistory();updateSend();
   if(okChat){const last=[...S.hist].reverse().find(m=>m.role==='assistant'&&m.content&&m.kind!=='tool'&&m.kind!=='error');
-    const mood=avMood(text+' '+(last?last.content:''));avOnce(mood&&avOwn(avById(AV.bot),mood)?mood:'milestone_level_up')}
+    const mood=avMood(text+' '+(last?last.content:''));
+    if(last&&AV.voice.on&&avById(AV.bot))avSpeak(last.content);else avOnce(mood&&avOwn(avById(AV.bot),mood)?mood:'milestone_level_up')}
 }
 async function stop(){
+  lfHush();
   try{await api('stop',{})}catch(e){}
   if(S.abort)S.abort.abort();
 }
@@ -807,6 +818,7 @@ msgsEl.addEventListener('click',async e=>{
   if(t.dataset.approve){t.closest('.ask').querySelectorAll('button').forEach(b=>b.disabled=true);
     try{await api('approve',{id:t.dataset.id,answer:t.dataset.approve});if(t.dataset.approve==='always')snack('Ya no te preguntará (puedes cambiarlo en Ajustes)')}catch(e){fail(e)}return}
   if(t.dataset.copy!==undefined){copy(t.closest('.codeblk').querySelector('code').textContent);return}
+  if(t.dataset.speakmsg){avSpeak(S.hist[+t.dataset.speakmsg].content,null,true);return}
   if(t.dataset.copymsg){copy(S.hist[+t.dataset.copymsg].content);return}
   if(t.dataset.savemsg){try{const r=await api('save',{idx:+t.dataset.savemsg});snack('Guardada como '+r.names[0])}catch(e){fail(e)}return}
   if(t.dataset.view){viewFile(t.dataset.view);return}
@@ -1132,7 +1144,7 @@ if(AND&&AND.requestBackground){$('#bgAsk').onclick=()=>{AND.requestBackground();
 
 /* ---------- Avatares animados (formato Muse) ---------- */
 const lstore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const AV={list:[],bot:'',user:'',fallback:{},ffmpeg:false,once:'',onceT:0,woke:false,cur:'',big:lstore.get('avbig')!=='0',pick:null};
+const AV={voice:{on:false,name:'',voices:[]},list:[],bot:'',user:'',fallback:{},ffmpeg:false,once:'',onceT:0,woke:false,cur:'',big:lstore.get('avbig')!=='0',pick:null};
 const AVLABEL={waking:'Despertando',idle:'En reposo',connecting:'Conectando',working:'Pensando',waiting_for_subagents:'Esperando',making_something:'Creando algo',milestone_level_up:'¡Hecho!'};
 const AVMAKE=new Set(['write_file','edit_file','generate_image','generate_video','text_to_speech','create_document','create_tool','run_code','archive','download_file','copy_path','move_path','git']);
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
@@ -1182,7 +1194,8 @@ function avUpdate(){
   const clip=RM.matches?'':avClip(a,st), key=a.id+'|'+clip+'|'+st+'|'+(avIsOnce(st)?'once':'');
   b.classList.remove('hide');const showStg=AV.big&&!!(S.hist.length||S.streaming||S.pending);stg.classList.toggle('hide',!showStg);$('.chatbody').classList.toggle('withstage',showStg);
   const busyNow=st!=='idle'&&st!=='connecting';b.classList.toggle('busy',busyNow);$('#avStageAv').classList.toggle('busy',busyNow);
-  $('#avStateTxt').textContent=a.name+' · '+avLabel(a,st);
+  $('#avStateTxt').textContent=a.name+' · '+(LF.on&&LF.a===a?'hablando':avLabel(a,st));
+  if(LF.on&&LF.a===a){lfMount([b,$('#avStageAv')]);AV.cur='talk';return}
   if(key===AV.cur&&b.firstChild)return;
   // Si el clip no cambia (p. ej. connecting usa el de idle) no se reinicia.
   if(AV.cur&&AV.cur.split('|')[1]===clip&&!key.endsWith('once')&&!AV.cur.endsWith('once')&&b.firstChild){AV.cur=key;return}
@@ -1205,6 +1218,7 @@ function avApply(r){
   AV.list=r.avatars||[];AV.motions=r.motions||[];AV.kinds=r.kinds||{};
   AV.list.forEach(a=>{(a.custom_states||[]).forEach(c=>{if(c.clip){a.states=a.states||{};a.states['x-'+c.id]=c.clip}})});
   AV.bot=r.bot||'';AV.user=r.user||'';AV.fallback=r.fallback||{};AV.ffmpeg=!!r.ffmpeg;AV.cur='';
+  AV.voice=r.voice||{on:false,name:'',voices:[]};renderVoice();
   if(AV.sel&&!avById(AV.sel))AV.sel='';
   renderAvatars();renderChat();renderEditor();
 }
@@ -1316,12 +1330,14 @@ function renderEditor(){
   const fmt=AV.edFmt||'';
   panel.innerHTML=`<div class="aved"><div><div class="av big" id="edBig">${avLoop(a,AV.prev)}</div>
       <div class="filters" id="edChips" style="flex-wrap:wrap">${[...AVST,...(a.custom_states||[]).filter(c=>c.clip).map(c=>'x-'+c.id)].map(s=>`<button class="chip${s===AV.prev?' on':''}" data-edprev="${esc(s)}" style="${s===AV.prev?'background:var(--secondary-c)':''}"><span>${esc(avLabel(a,s))}</span></button>`).join('')}</div></div>
-    <div><h3 style="margin:0 0 4px;font-weight:400;font-size:22px">${esc(a.name)}</h3><small>${esc(a.source||'')}</small>
+    <div><h3 style="margin:0 0 4px;font-weight:400;font-size:22px">${esc(a.name)}</h3><small>${esc(a.source||'')} · ${a.face?(a.face.source==='manual'?'ojos y boca marcados a mano':'ojos y boca detectados: parpadea y mueve los labios'):'sin cara detectada: marca los ojos y la boca para que parpadee y hable'}</small>
      <div class="row" style="margin:12px 0">
       <button class="btn tonal" data-ed="still">${icon('i-image')}Cambiar imagen</button>
       <button class="btn tonal" data-ed="redo">${icon('i-refresh')}Rehacer animaciones</button>
       <button class="btn tonal" data-ed="redoai">${icon('i-refresh')}Rehacer con poses de IA</button>
       <button class="btn tonal" data-ed="export">${icon('i-download')}Exportar (.zip Muse)</button>
+      <button class="btn tonal" data-ed="face">${icon('i-eye')}Ojos y boca</button>
+      <button class="btn tonal" data-ed="talk">${icon('i-voice')}Probar la voz</button>
       <button class="btn text noeditor" data-ed="usebot">${icon('i-chat')}${a.id===AV.bot?'Quitar de la IA':'Usar para la IA'}</button>
       <button class="btn text" data-ed="rename">${icon('i-edit')}Renombrar</button>
       <button class="btn text" data-ed="delete">${icon('i-delete')}Borrar</button></div>
@@ -1350,6 +1366,127 @@ function renderEditor(){
       <div class="row"><button class="btn filled" data-edcgo="">${icon('i-add')}<span id="edCGoTxt">Crear</span></button><button class="btn tonal" data-edcgo="ia">${icon('i-image')}Crear con IA</button><button class="btn text hide" id="edCCancel">Cancelar</button></div>
      </div>
     </div></div>`;
+}
+
+/* ---------- Cara viva: parpadeo, labios y voz (1.12.0) ----------
+   Misma deformación que avatar_face.go (blinkEye/openMouth), sobre la imagen
+   fija, con la boca siguiendo el volumen del audio. */
+const LF={on:false,a:null,S:256,base:null,img:null,cv:null,ctx:null,raf:0,t0:0,next:0,blinks:[],level:0,sim:false,audio:null,ac:null,an:null,buf:null,els:[],utt:null};
+function lfSm(a,b,x){let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t)}
+function lfSample(p,S,fx,fy,o){const x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0;o[0]=o[1]=o[2]=o[3]=0;
+  for(let q=0;q<4;q++){const dx=q&1,dy=q>>1,w=(dx?ax:1-ax)*(dy?ay:1-ay),x=x0+dx,y=y0+dy;if(x<0||y<0||x>=S||y>=S)continue;const i=(y*S+x)*4;o[0]+=p[i]*w;o[1]+=p[i+1]*w;o[2]+=p[i+2]*w;o[3]+=p[i+3]*w}return o}
+function lfMix(d,S,x,y,r,g,b,a,k){if(k<=0)return;const i=(y*S+x)*4;d[i]+=(r-d[i])*k;d[i+1]+=(g-d[i+1])*k;d[i+2]+=(b-d[i+2])*k;d[i+3]+=(a-d[i+3])*k}
+function lfEye(d,p,S,cx,cy,D,open){const ew=.26*D,eh=.115*D,up=.35*eh,o=[0,0,0,0];
+  for(let x=Math.floor(cx-ew-1);x<=cx+ew+1;x++){if(x<0||x>=S)continue;const u=(x+.5-cx)/ew;if(Math.abs(u)>=1)continue;
+    const pr=Math.sqrt(1-u*u),top=cy-eh*pr,bot=cy+eh*.75*pr,lid=top+(1-open)*(bot-top),a0=top-up,edge=lfSm(1,.7,Math.abs(u));
+    for(let y=Math.floor(a0);y<=lid+2;y++){if(y<0||y>=S)continue;const fy=y+.5;if(fy>lid+1)break;
+      lfSample(p,S,x,a0+(fy-a0)*(top-a0)/Math.max(1,lid-a0)-.5,o);
+      const sh=1-.18*lfSm(top-up*.3,lid,fy)*(1-open);lfMix(d,S,x,y,o[0]*sh,o[1]*sh,o[2]*sh,o[3],edge*(1-lfSm(lid-.3,lid+1,fy)));
+      if(open<.8)lfMix(d,S,x,y,o[0]*.2,o[1]*.18,o[2]*.18,o[3],(1-lfSm(0,Math.max(1,.035*D),Math.abs(fy-lid)))*edge*lfSm(.8,.3,open)*.8)}}}
+function lfMouth(d,p,S,mx,my,D,m){const mw=.32*D,drop=m*.17*D,lift=m*.04*D,reach=1.1*D,o=[0,0,0,0];
+  for(let x=Math.floor(mx-mw*1.9);x<=mx+mw*1.9;x++){if(x<0||x>=S)continue;const u=(x+.5-mx)/mw,au=Math.abs(u);
+    const lip=au<1?Math.pow(1-u*u,.8):0,jaw=lfSm(1.9,.8,au),cav=drop*.7*lip,low=cav+drop*.3*jaw,upm=lift*lip;
+    for(let y=Math.floor(my-.3*D);y<=my+reach;y++){if(y<0||y>=S)continue;const fy=y+.5,i=(y*S+x)*4;let sy;
+      if(fy<my){if(upm<=0)continue;sy=Math.min(my,fy+upm*(1-lfSm(0,.3*D,my-fy)))}
+      else if(cav>.5&&fy<my+cav){const t=(fy-my)/cav;let r=26,g=12,b=13;
+        if(m>.45&&t<.28&&au<.6){const k=lfSm(.28,.1,t)*lfSm(.6,.3,au)*.45;r+=(225-r)*k;g+=(220-g)*k;b+=(215-b)*k}
+        lfSample(p,S,x,t>.5?my+.5:my-.5,o);d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];d[i+3]=o[3];
+        lfMix(d,S,x,y,r,g,b,o[3],lfSm(0,.2,lip)*lfSm(0,.08,t)*lfSm(1,.85,t));continue}
+      else{sy=Math.max(my,fy-low*(1-lfSm(0,reach,fy-my-low)));if(sy===fy)continue}
+      lfSample(p,S,x,sy-.5,o);d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];d[i+3]=o[3]}}}
+function lfLoad(a){return new Promise((ok,ko)=>{
+  if(LF.a===a&&LF.base)return ok();
+  if(!a||!a.still||!a.face)return ko(new Error('sin cara'));
+  const im=new Image();im.onload=()=>{const S=LF.S,w=im.naturalWidth,h=im.naturalHeight,side=Math.min(w,h),x0=(w-side)/2,y0=h>w?(h-side)/5:0;
+    const c=document.createElement('canvas');c.width=c.height=S;const cx=c.getContext('2d',{willReadFrequently:true});
+    cx.drawImage(im,x0,y0,side,side,0,0,S,S);LF.base=cx.getImageData(0,0,S,S);LF.cv=c;LF.ctx=cx;LF.a=a;ok()};
+  im.onerror=()=>ko(new Error('no se pudo cargar la imagen'));im.src=avURL(a,a.still)})}
+function lfMount(els){
+  LF.els=els.filter(Boolean);
+  for(const el of LF.els){if(el.querySelector('canvas.lf'))continue;const c=document.createElement('canvas');c.className='lf';c.width=c.height=LF.S;el.innerHTML='';el.appendChild(c)}
+}
+function lfOpen(t){
+  // Parpadeos naturales: cada 2–6 s, a veces dos seguidos.
+  if(t>LF.next){LF.blinks.push(t);if(Math.random()<.2)LF.blinks.push(t+.32);LF.next=t+2+Math.random()*4}
+  let o=1;LF.blinks=LF.blinks.filter(b=>t-b<.5);for(const b of LF.blinks){const dt=Math.abs(t-b-.09);if(dt<.09)o=Math.min(o,lfSm(0,.09,dt))}return o}
+function lfLevel(t){
+  if(LF.an){LF.an.getFloatTimeDomainData(LF.buf);let s=0;for(const v of LF.buf)s+=v*v;const rms=Math.sqrt(s/LF.buf.length);return Math.min(1,Math.max(0,(rms-.012)*7))}
+  if(LF.sim){const s=Math.abs(Math.sin(2*Math.PI*3.7*t))*.6+Math.abs(Math.sin(2*Math.PI*5.3*t+1.3))*.4;return .7*s*lfSm(.15,.35,Math.abs(Math.sin(2*Math.PI*.45*t+.4)))}
+  return 0}
+function lfFrame(){
+  if(!LF.on)return;LF.raf=requestAnimationFrame(lfFrame);
+  const t=(performance.now()-LF.t0)/1000,S=LF.S,f=LF.a.face,D=Math.hypot(f.rx-f.lx,f.ry-f.ly)*S;
+  const lv=lfLevel(t);LF.level+=(lv-LF.level)*(lv>LF.level?.55:.25);
+  const open=lfOpen(t),m=LF.level*.85;
+  const out=LF.ctx.createImageData(S,S),d=out.data,p=LF.base.data;d.set(p);
+  if(open<.98){lfEye(d,p,S,f.lx*S,f.ly*S,D,open);lfEye(d,p,S,f.rx*S,f.ry*S,D,open)}
+  if(m>.02)lfMouth(d,p,S,f.mx*S,f.my*S,D,m);
+  LF.ctx.putImageData(out,0,0);
+  // Pequeños movimientos de cabeza, más vivos al hablar.
+  const tr=`translateY(${(Math.sin(t*1.3)*1.2+m*1.5).toFixed(2)}%) rotate(${(Math.sin(t*.9)*1.6+Math.sin(t*2.3)*m*1.2).toFixed(2)}deg) scale(${(1.02+m*.01).toFixed(3)})`;
+  for(const el of LF.els){const c=el.querySelector('canvas.lf');if(!c||!c.isConnected)continue;c.getContext('2d').drawImage(LF.cv,0,0);c.style.transform=RM.matches?'':tr}
+}
+function lfHush(){
+  if(LF.audio){try{LF.audio.pause()}catch(e){}LF.audio=null}
+  if(LF.utt&&window.speechSynthesis){try{speechSynthesis.cancel()}catch(e){}LF.utt=null}
+  if(LF.an){try{LF.an.disconnect()}catch(e){}LF.an=null}
+  if(LF.on){LF.on=false;cancelAnimationFrame(LF.raf);AV.cur='';avUpdate();const eb=$('#edBig');if(eb&&eb.querySelector('canvas.lf')){const ea=avById(AV.sel);eb.innerHTML=ea?avLoop(ea,AV.prev):''}}
+}
+function lfStart(a,els){LF.sim=false;LF.level=0;LF.t0=performance.now();LF.next=.6+Math.random()*1.5;LF.blinks=[];LF.on=true;
+  lfMount(els);cancelAnimationFrame(LF.raf);lfFrame()}
+function lfSys(text,a,els){
+  // Voz del sistema si FreeLLMAPI no la da: los labios siguen un ritmo de habla.
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){snack('No hay voz disponible: FreeLLMAPI no respondió y este sistema no tiene voz');lfHush();return}
+  const u=new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g,' ').replace(/[*_#>`|]/g,'').slice(0,1200));u.lang='es-ES';
+  const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;
+  u.onstart=()=>{LF.sim=true};u.onend=u.onerror=()=>{if(LF.utt===u)lfHush()};
+  u.onboundary=()=>{LF.sim=true};LF.utt=u;speechSynthesis.speak(u);
+}
+async function avSpeak(text,a,force,els){
+  a=a||avById(AV.bot);if(!text||(!force&&!AV.voice.on))return;
+  lfHush();
+  const face=a&&a.face&&a.still;
+  if(face){try{await lfLoad(a)}catch(e){}}
+  const targets=els||[$('#botAv'),$('#avStageAv')];
+  const live=face&&LF.a===a&&LF.base;
+  if(live){if(!els){AV.once='';avUpdate()}lfStart(a,targets);if(!els)avUpdate()}
+  try{
+    const r=await fetch('/app/api/speak',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:JSON.stringify({text})});
+    if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.error||('HTTP '+r.status))}
+    const url=URL.createObjectURL(await r.blob());const au=new Audio(url);LF.audio=au;
+    try{LF.ac=LF.ac||new (window.AudioContext||window.webkitAudioContext)();if(LF.ac.state==='suspended')await LF.ac.resume();
+      const src=LF.ac.createMediaElementSource(au),an=LF.ac.createAnalyser();an.fftSize=1024;src.connect(an);an.connect(LF.ac.destination);LF.an=an;LF.buf=new Float32Array(an.fftSize)}
+    catch(e){LF.sim=true}
+    au.onended=()=>{URL.revokeObjectURL(url);if(LF.audio===au)lfHush()};
+    au.onerror=()=>{if(LF.audio===au)lfHush()};
+    await au.play();
+  }catch(e){
+    if(LF.on||!live)lfSys(text,a,targets);
+  }
+}
+function renderVoice(){
+  const c=$('#sVoice');if(!c)return;c.checked=!!AV.voice.on;
+  const s=$('#sVoiceName');s.innerHTML='<option value="">La del proveedor</option>'+(AV.voice.voices||[]).map(v=>`<option value="${esc(v)}">${esc(v[0].toUpperCase()+v.slice(1))}</option>`).join('');s.value=AV.voice.name||'';
+}
+async function saveVoice(){try{avApply(await api('avatar',{what:'voice',on:$('#sVoice').checked,name:$('#sVoiceName').value}))}catch(e){fail(e)}}
+$('#sVoice').onchange=saveVoice;$('#sVoiceName').onchange=saveVoice;
+$('#sVoiceTry').onclick=()=>{const a=avById(AV.bot)||avById(AV.sel)||AV.list[0];avSpeak('Hola. Así sueno cuando te leo mis respuestas.',a,true,a&&a.id===AV.bot?null:[]);};
+// Marcar a mano los ojos y la boca.
+function faceDlg(id){
+  const a=avById(id);if(!a||!a.still){snack('Este avatar no tiene imagen');return}
+  const names=['ojo izquierdo (el de tu izquierda)','ojo derecho','centro de la boca (entre los labios)'],keys=[['lx','ly'],['rx','ry'],['mx','my']];
+  let pts=a.face?[[a.face.lx,a.face.ly],[a.face.rx,a.face.ry],[a.face.mx,a.face.my]]:[],step=pts.length?3:0;
+  dialog('Ojos y boca de '+a.name,`<p id="fpTxt" style="min-height:2.8em"></p><div class="facepick" id="fp"><canvas width="512" height="512"></canvas></div><small>Toca en orden: ojo izquierdo, ojo derecho y boca. Se usan para que parpadee y mueva los labios.</small>`,
+    [['Detectar solo','text',async()=>{try{await api('avatar',{what:'face',id});avApply(await api('avatars'));snack('Cara detectada. Pulsa «Rehacer animaciones» para aplicarlo a los clips.')}catch(e){fail(e)}}],
+     ['Cancelar','text'],
+     ['Guardar','filled',async()=>{if(pts.length<3){snack('Marca los tres puntos');return}const f={};pts.forEach((p,i)=>{f[keys[i][0]]=p[0];f[keys[i][1]]=p[1]});
+       try{await api('avatar',{what:'face',id,face:f});LF.a=null;LF.base=null;avApply(await api('avatars'));snack('Guardado. Pulsa «Rehacer animaciones» para aplicarlo a los clips.')}catch(e){fail(e)}}]]);
+  const box=$('#fp'),cv=box.querySelector('canvas'),im=new Image();
+  const draw=()=>{box.querySelectorAll('i').forEach(x=>x.remove());pts.forEach((p,i)=>{const m=document.createElement('i');m.textContent=['I','D','B'][i];m.style.left=(p[0]*100)+'%';m.style.top=(p[1]*100)+'%';box.appendChild(m)});
+    $('#fpTxt').textContent=step<3?'Toca el '+names[step]+'.':'Listo. Toca otra vez para empezar de nuevo, o guarda.'};
+  im.onload=()=>{const w=im.naturalWidth,h=im.naturalHeight,side=Math.min(w,h);cv.getContext('2d').drawImage(im,(w-side)/2,h>w?(h-side)/5:0,side,side,0,0,512,512);draw()};
+  im.src=avURL(a,a.still);
+  box.onpointerdown=e=>{const r=cv.getBoundingClientRect(),p=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];if(step>=3){pts=[];step=0}pts[step++]=p;draw()};
 }
 function edFormat(){return AV.edFmt||''}
 async function edCustom(id,spec,ai){
@@ -1399,6 +1536,8 @@ document.addEventListener('click',async e=>{
     case 'export':{const x=document.createElement('button');x.dataset.avexp=a.id;document.body.appendChild(x);x.click();x.remove();break}
     case 'usebot':{const x=document.createElement('button');x.dataset.avuse='bot';x.dataset.id=a.id;document.body.appendChild(x);x.click();x.remove();break}
     case 'rename':avRename(a.id);break;
+    case 'face':faceDlg(a.id);break;
+    case 'talk':avSpeak('Hola, soy '+a.name+'. Así parpadeo y muevo los labios cuando hablo contigo.',a,true,[$('#edBig')]);break;
     case 'delete':if(!b.classList.contains('sure')){b.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>b.classList.remove('sure'),4000);break}
       try{avApply(await api('avatar',{what:'delete',id:a.id}));snack('Avatar borrado')}catch(err){fail(err)}break;
   }

@@ -22,7 +22,7 @@ import (
 // avatares, avatarVersion pasa a ser «versión de Infinito + letra»
 // (1.9.0 → 1.9.0.a; en la 1.10.0, si se toca: 1.10.0.a, y otra vez: 1.10.0.b).
 // Si no cambia, se deja igual y el release lleva una copia de la misma app.
-var avatarVersion = "1.11.0.a"
+var avatarVersion = "1.12.0.a"
 
 // Avatares animados al estilo de Meta Muse.
 //
@@ -72,6 +72,9 @@ type Avatar struct {
 	// Custom: escenas, situaciones, estados de ánimo y sentimientos propios,
 	// además de los estados fijos de Muse (avatar_custom.go).
 	Custom []CustomState `json:"custom_states,omitempty"`
+	// Face: ojos y boca (avatar_face.go) para parpadear y mover los labios.
+	Face        *FaceMarks `json:"face,omitempty"`
+	FaceChecked bool       `json:"face_checked,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -372,6 +375,9 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 				a.Dark[s] = f
 			}
 		}
+		if man.Face.valid() {
+			a.Face = man.Face
+		}
 		for _, cs := range man.Custom {
 			if validCustomID(cs.ID) && (cs.Clip == "" || byRel[cs.Clip].rel != "") {
 				a.Custom = append(a.Custom, cs)
@@ -507,6 +513,10 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 	}
 	if a.Still == "" {
 		a.Still = firstFrameStill(dir, a)
+	}
+	if a.Face == nil || a.Face.Source != "manual" {
+		a.Face, a.FaceChecked = nil, false
+		ensureFace(a, nil, false)
 	}
 	if err := a.save(); err != nil {
 		return nil, err

@@ -212,6 +212,8 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Files  bool          `json:"files"`
 		Path   string        `json:"path"`
 		Who    string        `json:"who"`
+		On     *bool         `json:"on"`
+		Face   *FaceMarks    `json:"face"`
 		Custom *struct {
 			ID          string   `json:"id"`
 			Name        string   `json:"name"`
@@ -289,6 +291,15 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
 	case "avatars":
 		writeJSON(w, avatarsJSON(c))
+	case "speak":
+		data, ct, err := c.Speak(r.Context(), in.Text)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(data)
 	case "avatar":
 		var err error
 		switch in.What {
@@ -296,6 +307,14 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			err = c.UseAvatar(in.ID, in.Who)
 		case "rename":
 			err = RenameAvatar(in.ID, in.Name)
+		case "face":
+			err = SetAvatarFace(in.ID, in.Face)
+		case "voice":
+			on, _ := c.AvatarVoice()
+			if in.On != nil {
+				on = *in.On
+			}
+			err = c.SetAvatarVoice(on, in.Name)
 		case "removeclip":
 			err = RemoveAvatarClip(in.ID, in.Kind, in.Files)
 		case "reanimate":
@@ -626,7 +645,9 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 
 func avatarsJSON(c *Core) map[string]any {
 	b, u := c.avatarIDs()
-	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds}
+	on, voice := c.AvatarVoice()
+	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "", "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds,
+		"voice": map[string]any{"on": on, "name": voice, "voices": avatarVoices}}
 }
 
 // serveAvatar sirve /app/avatars/<id>/<archivo>.
