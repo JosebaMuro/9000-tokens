@@ -254,9 +254,8 @@ func takeSnapshotLocked(ws, label, turn string, auto bool) (*Snapshot, bool, err
 		}
 	}
 	now := time.Now()
-	s := &Snapshot{ID: now.Format("20060102-150405.000000"), Time: now, Label: label, Turn: turn, Auto: auto,
+	s := &Snapshot{ID: snapshotID(ws, now), Time: now, Label: label, Turn: turn, Auto: auto,
 		Files: files, Dirs: dirs, Count: len(files), Bytes: total, Skips: skipped, Digest: dg}
-	s.ID = strings.ReplaceAll(s.ID, ".", "-")
 	b, _ := json.Marshal(s)
 	if err := os.MkdirAll(snapDir(ws), 0o755); err != nil {
 		return nil, false, err
@@ -266,6 +265,21 @@ func takeSnapshotLocked(ws, label, turn string, auto bool) (*Snapshot, bool, err
 	}
 	pruneSnapshots(ws)
 	return s, true, nil
+}
+
+// snapshotID da un identificador que ordena por tiempo y no pisa otra
+// instantánea: con el reloj de Windows dos instantáneas seguidas pueden caer
+// en el mismo microsegundo y la segunda borraba la primera (deshacer volvía
+// entonces al estado equivocado).
+func snapshotID(ws string, now time.Time) string {
+	base := strings.ReplaceAll(now.Format("20060102-150405.000000"), ".", "-")
+	id := base
+	for n := 1; ; n++ {
+		if _, err := os.Stat(filepath.Join(snapDir(ws), id+".json")); err != nil {
+			return id
+		}
+		id = fmt.Sprintf("%s-%03d", base, n)
+	}
 }
 
 func copyFileAtomic(src, dst string, mode os.FileMode) error {

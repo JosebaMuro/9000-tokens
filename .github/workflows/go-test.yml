@@ -1,0 +1,25 @@
+name: go-test
+# Las pruebas de Go en Linux y Windows antes de fusionar (el release las
+# repite, pero allí un fallo solo se ve al publicar).
+on:
+  pull_request:
+    paths: ["**.go", "go.mod", "go.sum", ".github/workflows/go-test.yml"]
+  workflow_dispatch:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pruebas
+        shell: bash
+        run: go vet ./... && go test -count=3 ./...

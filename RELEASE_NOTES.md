@@ -9,6 +9,9 @@ Novedades de la 1.13.0.a (arreglo): **los avatares ya salen en vídeo MP4 al act
 - Si un avatar se pide mientras se está instalando, espera a que termine
   para hacerlo en MP4. Pulsa «Rehacer animaciones» en los avatares que se
   crearon en GIF.
+- Deshacer el último mensaje de la IA en Windows podía volver a un estado
+  equivocado si dos instantáneas se guardaban en el mismo instante; ahora
+  nunca se pisan.
 - **Versiones**: Infinito **1.13.0.a** e Infinito Avatares **1.13.0.b**.
 - **Código fuente** de las dos apps:
   `infinito-1.13.0.a-codigo-fuente.tar.gz`/`.zip` e
