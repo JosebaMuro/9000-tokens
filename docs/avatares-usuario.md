@@ -95,7 +95,7 @@ Elige un avatar de la lista. Verás el clip en grande y botones para:
 
 ## 7. Problemas frecuentes
 
-- **«Para MP4 hace falta ffmpeg»**: elige GIF o instala ffmpeg (en las apps de Android no debería salir: ffmpeg viene incluido desde la 1.13.0).
+- **«Para MP4 hace falta ffmpeg»**: elige GIF o instala ffmpeg (en las apps de Android no debería salir: ffmpeg viene incluido desde la 1.13.0 y, desde la 1.13.0.a, se instala solo al abrir la app tras actualizarla).
 - **La opción de IA falla**: revisa en **Inicio** que FreeLLMAPI está en
   marcha y que tiene algún proveedor de imágenes con clave. Si falla una
   pose, se usa la imagen original y te lo dice.

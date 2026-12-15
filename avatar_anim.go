@@ -662,6 +662,7 @@ func (o AvatarCreateOpts) say(s string) {
 // src. Con o.AI, la IA dibuja antes la pose de los estados que la tienen.
 func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, states []string, o AvatarCreateOpts) ([]string, error) {
 	var notes []string
+	c.waitInstall(ctx, o.say)
 	format, ff, size, fps, err := clipSetup(o.Format)
 	if err != nil {
 		return nil, err

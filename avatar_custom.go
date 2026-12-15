@@ -308,6 +308,7 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 		cs.Triggers = cleanTriggers(sp.Triggers, cs.Name)
 	}
 
+	c.waitInstall(ctx, o.say)
 	format, ff, size, fps, err := clipSetup(o.Format)
 	if err != nil {
 		return nil, nil, err

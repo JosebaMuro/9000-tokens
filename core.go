@@ -551,9 +551,10 @@ func (c *Core) ExportChat() (string, error) {
 
 // ---------- FreeLLMAPI ----------
 
-// Boot instala el paquete la primera vez y arranca FreeLLMAPI.
+// Boot instala el paquete la primera vez (o al actualizar la app, si el
+// paquete que trae es otro) y arranca FreeLLMAPI.
 func (c *Core) Boot() {
-	if !c.apps.Installed("freellmapi") {
+	if !c.apps.Installed("freellmapi") || (hasPack() && packOutdated()) {
 		if hasPack() {
 			c.Install()
 		}
@@ -564,8 +565,46 @@ func (c *Core) Boot() {
 	}
 }
 
+// BootRuntime: para el editor de avatares, que no arranca FreeLLMAPI. Instala
+// el paquete (Node, ffmpeg…) si no está o si la app trae uno más nuevo; si
+// no, ffmpeg (clips MP4) no estaría hasta que alguien pulsara Actualizar.
+func (c *Core) BootRuntime() {
+	if !hasPack() {
+		return
+	}
+	if _, err := installedInfo(); err != nil || packOutdated() {
+		c.install(false)
+	}
+}
+
+// runtimePending: el paquete se está instalando.
+func (c *Core) runtimePending() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.installing
+}
+
+// waitInstall espera a que termine una instalación del paquete en marcha
+// (para que los clips usen el ffmpeg incluido y no salgan en GIF).
+func (c *Core) waitInstall(ctx context.Context, say func(string)) {
+	told := false
+	for c.runtimePending() {
+		if !told && say != nil {
+			say("Terminando de instalar ffmpeg y el resto del paquete…")
+			told = true
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
 // Install descomprime el paquete en segundo plano y luego arranca FreeLLMAPI.
-func (c *Core) Install() {
+func (c *Core) Install() { c.install(!c.cfg.FreeLLMAPIManual) }
+
+func (c *Core) install(start bool) {
 	c.mu.Lock()
 	if c.installing {
 		c.mu.Unlock()
@@ -583,7 +622,7 @@ func (c *Core) Install() {
 			c.installErr = err.Error()
 		}
 		c.mu.Unlock()
-		if err == nil && !c.cfg.FreeLLMAPIManual {
+		if err == nil && start {
 			_ = c.apps.Start("freellmapi")
 		}
 	}()

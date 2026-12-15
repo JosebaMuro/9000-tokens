@@ -1,5 +1,19 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.13.0.a (arreglo): **los avatares ya salen en vídeo MP4 al actualizar**.
+
+- En la 1.13.0, al actualizar el APK la app seguía usando el paquete que
+  tenía instalado (sin ffmpeg) hasta pulsar «Actualizar», y la app Infinito
+  Avatares no lo instalaba hasta usar la IA: los clips salían en GIF. Ahora
+  las dos apps instalan solas el paquete nuevo (con ffmpeg) al abrirse.
+- Si un avatar se pide mientras se está instalando, espera a que termine
+  para hacerlo en MP4. Pulsa «Rehacer animaciones» en los avatares que se
+  crearon en GIF.
+- **Versiones**: Infinito **1.13.0.a** e Infinito Avatares **1.13.0.b**.
+- **Código fuente** de las dos apps:
+  `infinito-1.13.0.a-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.13.0.b-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.13.0: **el generador de avatares lleva todo lo que necesita dentro del APK, ffmpeg incluido**.
 
 En las dos apps de Android (Infinito e Infinito Avatares):
