@@ -44,7 +44,15 @@ for i in $(seq 1 30); do
   sleep 10
   RA "test -x files/infinito/runtime/termux/usr/bin/ffmpeg && ! grep -q viejo files/infinito/pack.json && echo LISTO" | grep -q LISTO && { up=1; break; }
 done
-[ $up = 1 ] && echo "actualización: el paquete nuevo (con ffmpeg) se instaló solo" || { echo "FALLO: al actualizar la app no se instaló el paquete nuevo con ffmpeg"; ok=0; }
+[ $up = 1 ] && echo "actualización: el paquete nuevo (con ffmpeg) se instaló solo" || {
+  echo "FALLO: al actualizar la app no se instaló el paquete nuevo con ffmpeg"; ok=0
+  adb shell ps -A -o PID,ARGS | grep -iE "infinito|node" | grep -v grep
+  RA "cat files/infinito/pack.json; ls -la files/infinito files/infinito/runtime/termux/usr/bin | head -30"
+  PID=$(adb shell ps -A -o PID,ARGS | grep -E 'infinito (gui|tui)' | head -1 | awk '{print $1}')
+  TOK=$(RA "cat /proc/$PID/environ" | tr '\0' '\n' | grep INFINITO_GUI_TOKEN | cut -d= -f2 | tr -d '\r')
+  curl -s -m 10 -H "X-Token: $TOK" http://127.0.0.1:18686/app/api/state | head -c 800; echo
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -20
+}
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -40
 RA "for f in files/infinito/logs/*.log; do echo \"--- \$f\"; tail -60 \$f; done"
 adb logcat -d | grep -E "Infinito|libinfinito|node|avc: denied|SIGSYS|seccomp|AndroidRuntime" | tail -80
