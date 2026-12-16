@@ -115,7 +115,8 @@ editor, abajo del todo, está «Escenas, situaciones y estados de ánimo»:
    y sentimientos es opcional. Con IA se dibuja la pose haciendo esa acción.
 4. El **movimiento** se elige solo según la descripción (alegría, tristeza,
    enfado, sorpresa, calma, amor, miedo, orgullo, cansancio, fiesta,
-   pensativo o escena), o lo eliges tú.
+   pensativo o escena), o lo eliges tú. Solo se mueve el personaje: no se
+   añaden estrellas, confeti, corazones ni otros adornos.
 5. Escribe las **palabras clave** que lo activan en el chat (el nombre ya
    cuenta).
 6. Pulsa **Crear** (se anima en tu equipo, sin IA) o **Crear con IA** (la IA

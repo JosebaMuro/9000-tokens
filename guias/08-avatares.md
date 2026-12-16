@@ -73,8 +73,9 @@ el nombre de cada archivo (también `idle-and-connecting`, `working-and-waiting`
 
 **Sin IA (por defecto).** Infinito recorta la imagen en cuadrado y la anima en
 tu equipo con un movimiento distinto para cada estado: respira en reposo, se
-mece y salen puntos al pensar, chispas al crear, salto y confeti al terminar,
-satélites mientras espera. Los clips salen en **MP4 H.264 como los de Muse**
+mece al pensar, se inclina al crear, salta al terminar y se balancea mientras
+espera. No se añaden estrellas, confeti ni otros adornos: solo se mueve el
+personaje, según la descripción si la das. Los clips salen en **MP4 H.264 como los de Muse**
 con ffmpeg (las apps de Android lo traen dentro; en Termux: `pkg install
 ffmpeg`; en Windows o Linux, ffmpeg en el PATH) y si no, en **GIF animado**. No necesita internet.
 

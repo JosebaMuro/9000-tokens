@@ -74,54 +74,17 @@ type customMotion struct {
 	m     motion
 }
 
-func tint(d *image.RGBA, c color.RGBA, a float64) {
-	for y := d.Rect.Min.Y; y < d.Rect.Max.Y; y++ {
-		for x := d.Rect.Min.X; x < d.Rect.Max.X; x++ {
-			blend(d, x, y, c, a)
-		}
-	}
-}
-
-// heart dibuja un corazón con la curva (x²+y²-1)³ - x²y³ <= 0.
-func heart(d *image.RGBA, fx, fy, fr, alpha float64, c color.RGBA) {
-	n := float64(d.Bounds().Dx())
-	cx, cy, r := fx*n, fy*n, fr*n
-	for y := int(cy - r*1.3); y <= int(cy+r*1.3); y++ {
-		for x := int(cx - r*1.3); x <= int(cx+r*1.3); x++ {
-			ux, uy := (float64(x)+.5-cx)/r, -(float64(y)+.5-cy)/r
-			q := ux*ux + uy*uy - 1
-			if q*q*q-ux*ux*uy*uy*uy <= 0 {
-				blend(d, x, y, c, alpha)
-			}
-		}
-	}
-}
-
 var customMotions = map[string]customMotion{
-	"alegria": {"Alegría (bota y brilla)", []string{"feliz", "alegr", "content", "happy", "joy", "risa", "rie", "sonri", "smile", "diver", "fun", "ilusion", "entusias", "exito", "gan"}, motion{seconds: 2, pose: func(t float64) pose {
+	"alegria": {"Alegría (bota contento)", []string{"feliz", "alegr", "content", "happy", "joy", "risa", "rie", "sonri", "smile", "diver", "fun", "ilusion", "entusias", "exito", "gan"}, motion{seconds: 2, pose: func(t float64) pose {
 		b := math.Abs(math.Sin(2 * math.Pi * t))
 		return pose{scale: 1 + .03*b, rot: .03 * math.Sin(2*math.Pi*t), dy: -.05 * b, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		for k := 0; k < 4; k++ {
-			ph := math.Mod(t+float64(k)/4, 1)
-			star(d, .2+.6*float64(k%2), .25+.12*float64(k/2), .04*(1-ph)+.01, 1-ph, color.RGBA{255, 214, 90, 255})
-		}
 	}}},
-	"tristeza": {"Tristeza (se encoge, tono azul y lluvia)", []string{"trist", "sad", "pena", "llor", "cry", "melanc", "nostalg", "solo", "lonely", "decepc", "perd", "dolor", "duelo"}, motion{seconds: 4, pose: func(t float64) pose {
+	"tristeza": {"Tristeza (se encoge y baja la cabeza)", []string{"trist", "sad", "pena", "llor", "cry", "melanc", "nostalg", "solo", "lonely", "decepc", "perd", "dolor", "duelo"}, motion{seconds: 4, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: .97 + .01*s, rot: -.03, dy: .03 + .01*s, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		tint(d, color.RGBA{40, 70, 140, 255}, .18)
-		for k := 0; k < 14; k++ {
-			x := math.Mod(float64(k)*.381966+.03, 1)
-			y := math.Mod(t*1.6+float64(k)*.173, 1.1) - .1
-			rect(d, x, y, .006, .05, color.RGBA{170, 200, 255, 255})
-		}
 	}}},
-	"enfado": {"Enfado (tiembla, tono rojo)", []string{"enfad", "enoj", "ira", "rabia", "furi", "angry", "mad", "molest", "frustr", "odio", "hate"}, motion{seconds: 1.6, pose: func(t float64) pose {
+	"enfado": {"Enfado (tiembla)", []string{"enfad", "enoj", "ira", "rabia", "furi", "angry", "mad", "molest", "frustr", "odio", "hate"}, motion{seconds: 1.6, pose: func(t float64) pose {
 		return pose{scale: 1.02, rot: .015 * math.Sin(14*math.Pi*t), dx: .012 * math.Sin(18*math.Pi*t), alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		tint(d, color.RGBA{200, 30, 30, 255}, .12+.08*math.Abs(math.Sin(2*math.Pi*t)))
 	}}},
 	"sorpresa": {"Sorpresa (salto hacia delante)", []string{"sorpr", "surpr", "asombr", "wow", "increib", "impact", "shock", "inesper"}, motion{seconds: 2, pose: func(t float64) pose {
 		k := 0.0
@@ -129,54 +92,33 @@ var customMotions = map[string]customMotion{
 			k = math.Sin(math.Pi * t / .3)
 		}
 		return pose{scale: 1 + .1*k, dy: -.03 * k, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		if t < .5 {
-			ring(d, .5, .5, .25+.5*t, 1-2*t, color.RGBA{255, 255, 255, 255})
-		}
 	}}},
-	"calma": {"Calma (respira lento, halo suave)", []string{"calm", "tranquil", "paz", "peace", "relaj", "relax", "seren", "medit", "zen", "descans"}, motion{seconds: 6, pose: func(t float64) pose {
+	"calma": {"Calma (respira lento)", []string{"calm", "tranquil", "paz", "peace", "relaj", "relax", "seren", "medit", "zen", "descans"}, motion{seconds: 6, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: 1 + .015*s, dy: -.006 * s, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		ring(d, .5, .5, .44+.02*math.Sin(2*math.Pi*t), .35, color.RGBA{190, 230, 255, 255})
 	}}},
-	"amor": {"Amor (late y salen corazones)", []string{"amor", "love", "quier", "enamor", "cariñ", "carin", "ternur", "romant", "beso", "kiss", "gracias", "agradec"}, motion{seconds: 2, pose: func(t float64) pose {
+	"amor": {"Amor (late suave)", []string{"amor", "love", "quier", "enamor", "cariñ", "carin", "ternur", "romant", "beso", "kiss", "gracias", "agradec"}, motion{seconds: 2, pose: func(t float64) pose {
 		b := math.Max(0, math.Sin(4*math.Pi*t))
 		return pose{scale: 1 + .035*b, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		for k := 0; k < 5; k++ {
-			ph := math.Mod(t+float64(k)/5, 1)
-			heart(d, .15+.7*math.Mod(float64(k)*.618, 1), .9-.8*ph, .045, 1-ph, color.RGBA{235, 60, 110, 255})
-		}
 	}}},
-	"miedo": {"Miedo (tiembla y se oscurece)", []string{"miedo", "asust", "scared", "fear", "terror", "pánico", "panico", "nervi", "ansie", "anxi", "preocup", "worr"}, motion{seconds: 2, pose: func(t float64) pose {
+	"miedo": {"Miedo (tiembla y se encoge)", []string{"miedo", "asust", "scared", "fear", "terror", "pánico", "panico", "nervi", "ansie", "anxi", "preocup", "worr"}, motion{seconds: 2, pose: func(t float64) pose {
 		return pose{scale: .95, dx: .008 * math.Sin(30*math.Pi*t), dy: .02, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		tint(d, color.RGBA{10, 10, 30, 255}, .28)
 	}}},
-	"orgullo": {"Orgullo (se yergue, destello)", []string{"orgull", "proud", "logr", "victor", "campe", "valient", "brave", "confian", "segur"}, motion{seconds: 2.4, pose: func(t float64) pose {
+	"orgullo": {"Orgullo (se yergue)", []string{"orgull", "proud", "logr", "victor", "campe", "valient", "brave", "confian", "segur"}, motion{seconds: 2.4, pose: func(t float64) pose {
 		u := ease(math.Min(1, t/.4))
 		return pose{scale: 1 + .05*u, dy: -.03 * u, rot: 0, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		star(d, .78, .2, .07*math.Abs(math.Sin(math.Pi*t)), 1, color.RGBA{255, 240, 160, 255})
 	}}},
 	"cansancio": {"Cansancio (se adormece)", []string{"cansa", "tired", "sueñ", "suen", "sleep", "dormi", "agota", "aburr", "bored", "noche"}, motion{seconds: 5, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: .98, rot: .05 + .03*s, dy: .03 + .015*s, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, _ color.RGBA) {
-		tint(d, color.RGBA{20, 20, 40, 255}, .15)
-		for k := 0; k < 3; k++ {
-			ph := math.Mod(t+float64(k)/3, 1)
-			disc(d, .72+.12*ph, .3-.2*ph, .012+.02*ph, 1-ph, color.RGBA{230, 230, 255, 255})
-		}
 	}}},
-	"fiesta": {"Fiesta (baila con confeti)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta", "salt", "jump", "brind", "aplaud"}, motion{seconds: 2, pose: func(t float64) pose {
+	"fiesta": {"Fiesta (baila)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta", "salt", "jump", "brind", "aplaud"}, motion{seconds: 2, pose: func(t float64) pose {
 		return pose{scale: 1.02, rot: .08 * math.Sin(2*math.Pi*t), dx: .03 * math.Sin(2*math.Pi*t), dy: -.03 * math.Abs(math.Sin(4*math.Pi*t)), alpha: 1}
-	}, overlay: motions["milestone_level_up"].overlay}},
+	}}},
 	"pensativo": {"Pensativo (mira de lado)", []string{"pens", "reflex", "think", "duda", "doubt", "curios", "pregunt", "misteri", "intrig"}, motion{seconds: 4, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: 1, rot: .04 + .015*s, dx: .015 * s, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) { bubbleDots(d, t, ac) }}},
+	}}},
 	"escena": {"Escena (cámara lenta, acercamiento)", []string{"escena", "scene", "paisaje", "playa", "bosque", "ciudad", "espacio", "viaje", "lluvia", "nieve", "mar", "camin", "pase", "walk", "mira", "observ", "contempl"}, motion{seconds: 6, pose: func(t float64) pose {
 		u := .5 - .5*math.Cos(2*math.Pi*t)
 		return pose{scale: 1 + .08*u, dx: .03*u - .015, dy: -.02 * u, alpha: 1}
@@ -326,7 +268,7 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 		}
 		o.say("La IA está dibujando «" + cs.Name + "»…")
 		srcPNG, _ := pngBytes(squareBase(still, 768))
-		p, err := c.aiEditImage(ctx, srcPNG, customPrompt(*cs))
+		p, err := c.aiEditImage(ctx, srcPNG, customPrompt(*cs)+noEffects)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()

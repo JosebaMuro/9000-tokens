@@ -1,5 +1,23 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.13.0.b (arreglo): **animaciones sin estrellas ni adornos añadidos**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- Las animaciones ya no dibujan estrellas, chispas, confeti, corazones,
+  lluvia, puntos, anillos ni tintes de color. Solo se mueve el propio
+  personaje: lo que dice la descripción si la das, o un movimiento lógico
+  para ella (bota de alegría, se encoge de tristeza, tiembla de miedo…).
+- Con «Crear con IA» también se pide que no añada efectos que no estén en la
+  descripción.
+- Pulsa «Rehacer animaciones» en los avatares que ya tenías para quitarles
+  los adornos.
+- **Versiones**: Infinito **1.13.0.b** e Infinito Avatares **1.13.0.c**.
+- **Código fuente** de las dos apps:
+  `infinito-1.13.0.b-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.13.0.c-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.13.0.a (arreglo): **los avatares ya salen en vídeo MP4 al actualizar**.
 
 - En la 1.13.0, al actualizar el APK la app seguía usando el paquete que

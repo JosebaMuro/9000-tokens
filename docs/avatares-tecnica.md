@@ -59,9 +59,12 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
 2. Difumina los bordes (`featherEdges`) y toma como fondo la mediana del
    borde superior y laterales (`borderColor`).
 3. Para cada estado, `motions[estado]` da una pose por instante (escala,
-   giro, desplazamiento, opacidad) y unos adornos: respirar (idle), aparecer
-   con rebote (waking), mecerse con bocadillo de puntos (working), satélites
-   (waiting), chispas (making), salto con confeti y anillo (milestone).
+   giro, desplazamiento, opacidad): respirar (idle), aparecer con rebote
+   (waking), mecerse (working), balancearse con calma (waiting), inclinarse
+   atareado (making), saltar (milestone). Desde la 1.13.0.b no se dibuja
+   ningún adorno encima (ni estrellas, ni confeti, ni corazones, ni tintes):
+   solo se mueve el personaje, y a la IA se le pide lo mismo (`noEffects`).
+   `TestAnimationsAddNoEffects` lo comprueba.
    `renderFrame` transforma con muestreo bilineal (RGBA premultiplicado).
 4. Codifica:
    - **MP4**: `ffmpeg -f rawvideo -pix_fmt rgba … -c:v libx264 -pix_fmt yuv420p
