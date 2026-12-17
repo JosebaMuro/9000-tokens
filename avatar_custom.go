@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,54 +74,18 @@ type customMotion struct {
 }
 
 var customMotions = map[string]customMotion{
-	"alegria": {"Alegría (bota contento)", []string{"feliz", "alegr", "content", "happy", "joy", "risa", "rie", "sonri", "smile", "diver", "fun", "ilusion", "entusias", "exito", "gan"}, motion{seconds: 2, pose: func(t float64) pose {
-		b := math.Abs(math.Sin(2 * math.Pi * t))
-		return pose{scale: 1 + .03*b, rot: .03 * math.Sin(2*math.Pi*t), dy: -.05 * b, alpha: 1}
-	}}},
-	"tristeza": {"Tristeza (se encoge y baja la cabeza)", []string{"trist", "sad", "pena", "llor", "cry", "melanc", "nostalg", "solo", "lonely", "decepc", "perd", "dolor", "duelo"}, motion{seconds: 4, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: .97 + .01*s, rot: -.03, dy: .03 + .01*s, alpha: 1}
-	}}},
-	"enfado": {"Enfado (tiembla)", []string{"enfad", "enoj", "ira", "rabia", "furi", "angry", "mad", "molest", "frustr", "odio", "hate"}, motion{seconds: 1.6, pose: func(t float64) pose {
-		return pose{scale: 1.02, rot: .015 * math.Sin(14*math.Pi*t), dx: .012 * math.Sin(18*math.Pi*t), alpha: 1}
-	}}},
-	"sorpresa": {"Sorpresa (salto hacia delante)", []string{"sorpr", "surpr", "asombr", "wow", "increib", "impact", "shock", "inesper"}, motion{seconds: 2, pose: func(t float64) pose {
-		k := 0.0
-		if t < .3 {
-			k = math.Sin(math.Pi * t / .3)
-		}
-		return pose{scale: 1 + .1*k, dy: -.03 * k, alpha: 1}
-	}}},
-	"calma": {"Calma (respira lento)", []string{"calm", "tranquil", "paz", "peace", "relaj", "relax", "seren", "medit", "zen", "descans"}, motion{seconds: 6, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: 1 + .015*s, dy: -.006 * s, alpha: 1}
-	}}},
-	"amor": {"Amor (late suave)", []string{"amor", "love", "quier", "enamor", "cariñ", "carin", "ternur", "romant", "beso", "kiss", "gracias", "agradec"}, motion{seconds: 2, pose: func(t float64) pose {
-		b := math.Max(0, math.Sin(4*math.Pi*t))
-		return pose{scale: 1 + .035*b, alpha: 1}
-	}}},
-	"miedo": {"Miedo (tiembla y se encoge)", []string{"miedo", "asust", "scared", "fear", "terror", "pánico", "panico", "nervi", "ansie", "anxi", "preocup", "worr"}, motion{seconds: 2, pose: func(t float64) pose {
-		return pose{scale: .95, dx: .008 * math.Sin(30*math.Pi*t), dy: .02, alpha: 1}
-	}}},
-	"orgullo": {"Orgullo (se yergue)", []string{"orgull", "proud", "logr", "victor", "campe", "valient", "brave", "confian", "segur"}, motion{seconds: 2.4, pose: func(t float64) pose {
-		u := ease(math.Min(1, t/.4))
-		return pose{scale: 1 + .05*u, dy: -.03 * u, rot: 0, alpha: 1}
-	}}},
-	"cansancio": {"Cansancio (se adormece)", []string{"cansa", "tired", "sueñ", "suen", "sleep", "dormi", "agota", "aburr", "bored", "noche"}, motion{seconds: 5, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: .98, rot: .05 + .03*s, dy: .03 + .015*s, alpha: 1}
-	}}},
-	"fiesta": {"Fiesta (baila)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta", "salt", "jump", "brind", "aplaud"}, motion{seconds: 2, pose: func(t float64) pose {
-		return pose{scale: 1.02, rot: .08 * math.Sin(2*math.Pi*t), dx: .03 * math.Sin(2*math.Pi*t), dy: -.03 * math.Abs(math.Sin(4*math.Pi*t)), alpha: 1}
-	}}},
-	"pensativo": {"Pensativo (mira de lado)", []string{"pens", "reflex", "think", "duda", "doubt", "curios", "pregunt", "misteri", "intrig"}, motion{seconds: 4, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: 1, rot: .04 + .015*s, dx: .015 * s, alpha: 1}
-	}}},
-	"escena": {"Escena (cámara lenta, acercamiento)", []string{"escena", "scene", "paisaje", "playa", "bosque", "ciudad", "espacio", "viaje", "lluvia", "nieve", "mar", "camin", "pase", "walk", "mira", "observ", "contempl"}, motion{seconds: 6, pose: func(t float64) pose {
-		u := .5 - .5*math.Cos(2*math.Pi*t)
-		return pose{scale: 1 + .08*u, dx: .03*u - .015, dy: -.02 * u, alpha: 1}
-	}}},
+	"alegria":   {"Alegría (sonríe)", []string{"feliz", "alegr", "content", "happy", "joy", "risa", "rie", "sonri", "smile", "diver", "fun", "ilusion", "entusias", "exito", "gan"}, motion{seconds: 2}},
+	"tristeza":  {"Tristeza (mirada caída)", []string{"trist", "sad", "pena", "llor", "cry", "melanc", "nostalg", "solo", "lonely", "decepc", "perd", "dolor", "duelo"}, motion{seconds: 4}},
+	"enfado":    {"Enfado (ojos entornados, boca apretada)", []string{"enfad", "enoj", "ira", "rabia", "furi", "angry", "mad", "molest", "frustr", "odio", "hate"}, motion{seconds: 1.6}},
+	"sorpresa":  {"Sorpresa (ojos y boca muy abiertos)", []string{"sorpr", "surpr", "asombr", "wow", "increib", "impact", "shock", "inesper"}, motion{seconds: 2}},
+	"calma":     {"Calma (parpadeo lento)", []string{"calm", "tranquil", "paz", "peace", "relaj", "relax", "seren", "medit", "zen", "descans"}, motion{seconds: 6}},
+	"amor":      {"Amor (sonrisa tierna)", []string{"amor", "love", "quier", "enamor", "cariñ", "carin", "ternur", "romant", "beso", "kiss", "gracias", "agradec"}, motion{seconds: 2}},
+	"miedo":     {"Miedo (ojos abiertos, parpadeo nervioso)", []string{"miedo", "asust", "scared", "fear", "terror", "pánico", "panico", "nervi", "ansie", "anxi", "preocup", "worr"}, motion{seconds: 2}},
+	"orgullo":   {"Orgullo (media sonrisa)", []string{"orgull", "proud", "logr", "victor", "campe", "valient", "brave", "confian", "segur"}, motion{seconds: 2.4}},
+	"cansancio": {"Cansancio (se le cierran los ojos)", []string{"cansa", "tired", "sueñ", "suen", "sleep", "dormi", "agota", "aburr", "bored", "noche"}, motion{seconds: 5}},
+	"fiesta":    {"Fiesta (sonríe y canta)", []string{"fiesta", "party", "bail", "danc", "celebr", "cumple", "birthday", "music", "músic", "canta", "salt", "jump", "brind", "aplaud"}, motion{seconds: 2}},
+	"pensativo": {"Pensativo (parpadea despacio, boca cerrada)", []string{"pens", "reflex", "think", "duda", "doubt", "curios", "pregunt", "misteri", "intrig"}, motion{seconds: 4}},
+	"escena":    {"Escena (parpadeo natural)", []string{"escena", "scene", "paisaje", "playa", "bosque", "ciudad", "espacio", "viaje", "lluvia", "nieve", "mar", "camin", "pase", "walk", "mira", "observ", "contempl"}, motion{seconds: 6}},
 }
 
 // guessMotion elige el movimiento que mejor encaja con el texto.

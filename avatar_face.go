@@ -397,8 +397,22 @@ func expressionAt(state string, t, dur float64) (open, mouth float64) {
 func customExpression(motion string, t, dur float64) (open, mouth float64) {
 	open = blinkAt(t, .8, dur*.68)
 	switch motion {
-	case "alegria", "fiesta":
+	case "alegria":
 		mouth = .3 + .15*math.Abs(math.Sin(2*math.Pi*t/dur*2))
+	case "fiesta":
+		mouth = .25 + talkAt(t, .6)*.5
+	case "tristeza":
+		open = .55 * blinkAt(t, 1.4, dur*.75)
+	case "calma":
+		open = blinkAt(t, dur*.5)
+	case "amor":
+		open = .85 * blinkAt(t, .9, dur*.6)
+		mouth = .18
+	case "miedo":
+		open = blinkAt(t, .3, .7, 1.2, 1.6)
+	case "orgullo":
+		open = .85 * blinkAt(t, 1.2)
+		mouth = .15
 	case "sorpresa":
 		mouth = .7 * smoothstep(.05, .25, t) * (1 - smoothstep(dur-.5, dur-.1, t))
 		open = 1

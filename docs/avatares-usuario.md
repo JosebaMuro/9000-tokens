@@ -48,8 +48,9 @@ animados → Abrir el editor de avatares**.
    imagen pensando, creando y celebrando, y opcionalmente en un **estilo**
    (anime 3D, pixel art…). La primera vez instala y arranca FreeLLMAPI solo.
    Necesita internet y tarda unos minutos.
-4. Pulsa **Crear**. La imagen se recorta en cuadrado y se anima con un
-   movimiento para cada estado.
+4. Pulsa **Crear**. La imagen se recorta en cuadrado y cobra vida: parpadea
+   y mueve la boca de forma distinta en cada estado. El encuadre no se mueve
+   y no se añaden adornos.
 
 ## 4. Los estados
 
@@ -113,10 +114,11 @@ editor, abajo del todo, está «Escenas, situaciones y estados de ánimo»:
    por ejemplo «saluda con la mano mientras sonríe» o «sopla las velas de
    una tarta». En situaciones y escenas es lo principal; en estados de ánimo
    y sentimientos es opcional. Con IA se dibuja la pose haciendo esa acción.
-4. El **movimiento** se elige solo según la descripción (alegría, tristeza,
-   enfado, sorpresa, calma, amor, miedo, orgullo, cansancio, fiesta,
-   pensativo o escena), o lo eliges tú. Solo se mueve el personaje: no se
-   añaden estrellas, confeti, corazones ni otros adornos.
+4. El **movimiento** (la expresión de ojos y boca) se elige solo según la
+   descripción (alegría, tristeza, enfado, sorpresa, calma, amor, miedo,
+   orgullo, cansancio, fiesta, pensativo o escena), o lo eliges tú. Solo se
+   anima la propia imagen: el encuadre no se mueve y no se añaden estrellas,
+   confeti, corazones ni otros adornos.
 5. Escribe las **palabras clave** que lo activan en el chat (el nombre ya
    cuenta).
 6. Pulsa **Crear** (se anima en tu equipo, sin IA) o **Crear con IA** (la IA
@@ -137,8 +139,8 @@ Las escenas y estados de ánimo propios también parpadean y gesticulan según
 su movimiento (sorpresa, alegría, cansancio…).
 
 **Voz**: en Infinito, la IA lee sus respuestas en voz alta y su avatar habla
-con ellas: la boca sigue el volumen del audio, parpadea al azar y mueve un
-poco la cabeza. Se configura en Ajustes → Avatares animados → «Voz del
+con ellas: la boca sigue el volumen del audio y parpadea al azar (la imagen
+no se mueve). Se configura en Ajustes → Avatares animados → «Voz del
 avatar» (activada por defecto; se puede quitar y elegir la voz). Cada
 respuesta tiene además un botón de altavoz para escucharla otra vez. La voz
 es la de FreeLLMAPI; si no responde, se usa la voz del sistema. En las dos
