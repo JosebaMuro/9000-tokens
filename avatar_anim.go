@@ -28,8 +28,8 @@ import (
 
 // Crear un avatar animado a partir de una imagen, como hace Muse, pero sin IA:
 // la imagen se anima en local con movimientos distintos para cada estado
-// (respirar en reposo, balanceo al pensar, chispas al crear, salto y confeti
-// al terminar…). Si hay ffmpeg los clips salen en MP4 H.264 como los de Muse;
+// (respirar en reposo, balanceo al pensar, inclinarse al crear, saltar al
+// terminar…), sin adornos añadidos. Si hay ffmpeg los clips salen en MP4 H.264 como los de Muse;
 // si no, en GIF animado. La IA (FreeLLMAPI) solo se usa si se pide: para crear
 // una pose distinta por estado a partir de la misma imagen.
 
@@ -194,7 +194,6 @@ type pose struct {
 type motion struct {
 	seconds float64
 	pose    func(t float64) pose // t en [0,1)
-	overlay func(dst *image.RGBA, t float64, accent color.RGBA)
 }
 
 func ease(t float64) float64 { return t * t * (3 - 2*t) }
@@ -213,56 +212,28 @@ var motions = map[string]motion{
 		}
 		u := (t - .55) / .45
 		return pose{scale: 1.04 - .04*ease(u) + .01*math.Sin(2*math.Pi*u), alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		if t < .5 {
-			ring(d, .5, .5, .30+.25*t, 1-2*t, ac)
-		}
 	}},
-	// Pensando: se mece de lado a lado y aparecen tres puntos.
+	// Pensando: se mece de lado a lado.
 	"working": {seconds: 2, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: 1, rot: .045 * s, dx: .012 * s, dy: -.012 * math.Abs(math.Cos(2*math.Pi*t)), alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		bubbleDots(d, t, ac)
 	}},
-	// Esperando a sus ayudantes: tres satélites dan vueltas alrededor.
+	// Esperando a sus ayudantes: respira y se balancea con calma.
 	"waiting_for_subagents": {seconds: 3, pose: func(t float64) pose {
 		return pose{scale: .97 + .01*math.Sin(4*math.Pi*t), rot: .02 * math.Sin(2*math.Pi*t), alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		for k := 0; k < 3; k++ {
-			a := 2*math.Pi*t + float64(k)*2*math.Pi/3
-			disc(d, .5+.42*math.Cos(a), .5+.42*math.Sin(a)*.35+.08, .035, 1, ac)
-		}
 	}},
-	// Creando algo: se inclina hacia delante y salen chispas.
+	// Creando algo: se inclina hacia delante, atareado.
 	"making_something": {seconds: 2.5, pose: func(t float64) pose {
 		s := math.Sin(2 * math.Pi * t)
 		return pose{scale: 1.02 + .02*math.Sin(4*math.Pi*t), rot: .03 * s, dy: .01 * s, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		for k := 0; k < 5; k++ {
-			ph := math.Mod(t+float64(k)/5, 1)
-			a := float64(k)*1.9 + ph*1.2
-			r := .25 + .22*ph
-			star(d, .5+r*math.Cos(a), .55-r*math.Sin(a)*.9, .05*(1-ph)+.015, 1-ph, color.RGBA{255, 214, 90, 255})
-		}
 	}},
-	// ¡Hecho!: salta, crece y cae confeti.
+	// ¡Hecho!: salta y crece.
 	"milestone_level_up": {seconds: 2.4, pose: func(t float64) pose {
 		jump := 0.0
 		if t < .5 {
 			jump = math.Sin(math.Pi * t / .5)
 		}
 		return pose{scale: 1 + .06*jump, rot: .05 * math.Sin(6*math.Pi*t) * (1 - t), dy: -.09 * jump, alpha: 1}
-	}, overlay: func(d *image.RGBA, t float64, ac color.RGBA) {
-		cols := []color.RGBA{{255, 99, 132, 255}, {255, 205, 86, 255}, {75, 192, 192, 255}, {54, 162, 235, 255}, {153, 102, 255, 255}, ac}
-		for k := 0; k < 26; k++ {
-			x := math.Mod(float64(k)*.381966+.05, 1)
-			y := math.Mod(t*1.3+float64(k)*.137, 1.2) - .1
-			rect(d, x+.02*math.Sin(10*t+float64(k)), y, .018, .03, cols[k%len(cols)])
-		}
-		if t < .45 {
-			ring(d, .5, .5, .2+.6*t, 1-t/.45, color.RGBA{255, 214, 90, 255})
-		}
 	}},
 }
 
@@ -270,7 +241,9 @@ var motions = map[string]motion{
 // waiting_for_subagents tiene el suyo aunque Muse reutilice working).
 var clipStates = []string{"waking", "idle", "working", "waiting_for_subagents", "making_something", "milestone_level_up"}
 
-// renderFrame dibuja un fotograma: fondo, la imagen transformada y los adornos.
+// renderFrame dibuja un fotograma: fondo y la imagen transformada. Joseba
+// (2026-12-16): sin estrellas, confeti ni otros adornos añadidos; solo el
+// movimiento del propio personaje.
 func renderFrame(dst, base *image.RGBA, bg color.RGBA, p pose) {
 	n := dst.Bounds().Dx()
 	bs := base.Bounds().Dx()
@@ -339,59 +312,6 @@ func blend(d *image.RGBA, x, y int, c color.RGBA, a float64) {
 	d.Pix[i] = uint8(float64(c.R)*a + float64(d.Pix[i])*(1-a))
 	d.Pix[i+1] = uint8(float64(c.G)*a + float64(d.Pix[i+1])*(1-a))
 	d.Pix[i+2] = uint8(float64(c.B)*a + float64(d.Pix[i+2])*(1-a))
-}
-
-func disc(d *image.RGBA, fx, fy, fr, alpha float64, c color.RGBA) {
-	n := float64(d.Bounds().Dx())
-	cx, cy, r := fx*n, fy*n, fr*n
-	for y := int(cy - r - 1); y <= int(cy+r+1); y++ {
-		for x := int(cx - r - 1); x <= int(cx+r+1); x++ {
-			dd := math.Hypot(float64(x)+.5-cx, float64(y)+.5-cy)
-			blend(d, x, y, c, alpha*math.Max(0, math.Min(1, r-dd+.5)))
-		}
-	}
-}
-
-func ring(d *image.RGBA, fx, fy, fr, alpha float64, c color.RGBA) {
-	n := float64(d.Bounds().Dx())
-	cx, cy, r := fx*n, fy*n, fr*n
-	wdt := math.Max(2, n/90)
-	for y := int(cy - r - wdt); y <= int(cy+r+wdt); y++ {
-		for x := int(cx - r - wdt); x <= int(cx+r+wdt); x++ {
-			dd := math.Abs(math.Hypot(float64(x)+.5-cx, float64(y)+.5-cy) - r)
-			blend(d, x, y, c, alpha*math.Max(0, math.Min(1, wdt/2-dd+.5)))
-		}
-	}
-}
-
-func star(d *image.RGBA, fx, fy, fr, alpha float64, c color.RGBA) {
-	n := float64(d.Bounds().Dx())
-	cx, cy, r := fx*n, fy*n, fr*n
-	for y := int(cy - r - 1); y <= int(cy+r+1); y++ {
-		for x := int(cx - r - 1); x <= int(cx+r+1); x++ {
-			ux, uy := math.Abs(float64(x)+.5-cx)/r, math.Abs(float64(y)+.5-cy)/r
-			// Estrella de cuatro puntas: |x|^.5 + |y|^.5 <= 1.
-			v := math.Sqrt(ux) + math.Sqrt(uy)
-			blend(d, x, y, c, alpha*math.Max(0, math.Min(1, (1-v)*r/2+.5)))
-		}
-	}
-}
-
-func rect(d *image.RGBA, fx, fy, fw, fh float64, c color.RGBA) {
-	n := float64(d.Bounds().Dx())
-	for y := int(fy * n); y < int((fy+fh)*n); y++ {
-		for x := int(fx * n); x < int((fx+fw)*n); x++ {
-			blend(d, x, y, c, 1)
-		}
-	}
-}
-
-func bubbleDots(d *image.RGBA, t float64, ac color.RGBA) {
-	disc(d, .80, .17, .085, .92, color.RGBA{255, 255, 255, 255})
-	for k := 0; k < 3; k++ {
-		ph := math.Max(0, math.Sin(2*math.Pi*(t-float64(k)*.15)))
-		disc(d, .745+float64(k)*.055, .17-.02*ph, .018, .5+.5*ph, ac)
-	}
 }
 
 // ---------- Codificación ----------
@@ -589,9 +509,6 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 			src = work
 		}
 		renderFrame(f, src, bg, m.pose(t))
-		if m.overlay != nil {
-			m.overlay(f, t, accent)
-		}
 		frames[i] = f
 	}
 	return frames
@@ -682,7 +599,7 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 				srcPNG, _ = pngBytes(squareBase(src, 768))
 			}
 			o.say("La IA está creando la pose «" + avatarStateLabel[st] + "»…")
-			p, err := c.aiEditImage(ctx, srcPNG, prompt)
+			p, err := c.aiEditImage(ctx, srcPNG, prompt+noEffects)
 			if err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
@@ -953,9 +870,12 @@ func (c *Core) ensureFreeLLMAPI(ctx context.Context, progress func(string)) erro
 
 var aiPosePrompt = map[string]string{
 	"working":            "Same character, same art style and colors, thinking with a hand on the chin, looking slightly up, centered, plain simple background.",
-	"making_something":   "Same character, same art style and colors, happily crafting something glowing in their hands, centered, plain simple background.",
+	"making_something":   "Same character, same art style and colors, happily crafting something with their hands, centered, plain simple background.",
 	"milestone_level_up": "Same character, same art style and colors, celebrating with both arms raised and a big smile, centered, plain simple background.",
 }
+
+// noEffects se añade a lo que se pide a la IA: solo lo descrito, sin adornos.
+const noEffects = " Do not add stars, sparkles, glows, confetti, hearts, particles or any other decorative effect that was not described."
 
 func pngBytes(img image.Image) ([]byte, error) {
 	var buf bytes.Buffer
