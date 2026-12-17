@@ -71,6 +71,22 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
    hombros, y `bodyWarp` deforma la imagen por dentro alrededor del cuello y
    el pecho (con la cara marcada; sin ella supone un retrato centrado). Los
    bordes del fotograma no se mueven nunca.
+   Desde la 1.14.0.a solo se mueve el personaje (`avatar_mask.go`):
+   `figureMask` separa personaje y fondo sin IA (semillas en cara/cuello y
+   en los bordes lejos del personaje; histogramas de color 12³ y de textura
+   con una forma de retrato como prior, tres pasadas a 160 px; apertura
+   morfológica para quitar halos finos, se queda lo unido a la cara y rellena
+   huecos pequeños; filtro guiado a resolución completa para ajustar el
+   contorno). Si la imagen trae transparencia por dentro se usa su alfa; si
+   el resultado no es creíble, una silueta de retrato estándar. `backPlate`
+   reconstruye el fondo sin el personaje (push-pull) y `bodyField.warp`
+   compone: personaje movido sobre el fondo quieto. Al respirar suben
+   hombros y pecho como un bloque (la cabeza un 60 %) y de cintura para
+   abajo no se mueve nada. La silueta se calcula una vez por imagen
+   (`cachedBodyField`). La GUI la pide en `/app/avatar-body/<id>?s=256`
+   (fondo arriba, silueta abajo) y `lfField`/`lfBody` hacen lo mismo en
+   vivo. `TestFigureMaskFollowsOutline` y `TestBreathingKeepsBackgroundStill`
+   lo comprueban.
    `TestAnimationsAddNoEffects`, `TestAnimationsKeepFrameStill` y
    `TestAnimationsMoveBody` lo comprueban. `renderFrame` escala la imagen al tamaño del clip con
    muestreo bilineal (RGBA premultiplicado).

@@ -1396,8 +1396,16 @@ function lfLoad(a){return new Promise((ok,ko)=>{
   if(!a||!a.still||!a.face)return ko(new Error('sin cara'));
   const im=new Image();im.onload=()=>{const S=LF.S,w=im.naturalWidth,h=im.naturalHeight,side=Math.min(w,h),x0=(w-side)/2,y0=h>w?(h-side)/5:0;
     const c=document.createElement('canvas');c.width=c.height=S;const cx=c.getContext('2d',{willReadFrequently:true});
-    cx.drawImage(im,x0,y0,side,side,0,0,S,S);LF.base=cx.getImageData(0,0,S,S);LF.cv=c;LF.ctx=cx;LF.a=a;ok()};
+    cx.drawImage(im,x0,y0,side,side,0,0,S,S);LF.base=cx.getImageData(0,0,S,S);LF.cv=c;LF.ctx=cx;LF.a=a;LF.fld=null;lfBodyLoad(a);ok()};
   im.onerror=()=>ko(new Error('no se pudo cargar la imagen'));im.src=avURL(a,a.still)})}
+// Silueta del personaje y fondo sin él (avatar_mask.go): así respira solo el
+// personaje y el fondo queda quieto. Mientras llega, el cuerpo no se mueve.
+function lfBodyLoad(a){const S=LF.S,im=new Image();
+  im.onload=()=>{if(LF.a!==a)return;const c=document.createElement('canvas');c.width=S;c.height=2*S;const cx=c.getContext('2d',{willReadFrequently:true});
+    cx.drawImage(im,0,0,S,2*S);const d=cx.getImageData(0,0,S,2*S).data,pl=new Uint8ClampedArray(S*S*4),m=new Float32Array(S*S);
+    for(let i=0;i<S*S;i++){pl[i*4]=d[i*4];pl[i*4+1]=d[i*4+1];pl[i*4+2]=d[i*4+2];pl[i*4+3]=255;m[i]=d[(S*S+i)*4]/255}
+    LF.fld=lfField(S,a.face,m,pl)};
+  im.src='/app/avatar-body/'+encodeURIComponent(a.id)+'?s='+S+'&t='+encodeURIComponent(TOKEN)+'&v='+(a.rev||0)+'&f='+encodeURIComponent([a.face.lx,a.face.ly,a.face.rx,a.face.ry,a.face.mx,a.face.my].map(v=>(+v).toFixed(4)).join(','))}
 function lfMount(els){
   LF.els=els.filter(Boolean);
   for(const el of LF.els){if(el.querySelector('canvas.lf'))continue;const c=document.createElement('canvas');c.className='lf';c.width=c.height=LF.S;el.innerHTML='';el.appendChild(c)}
@@ -1410,18 +1418,26 @@ function lfLevel(t){
   if(LF.an){LF.an.getFloatTimeDomainData(LF.buf);let s=0;for(const v of LF.buf)s+=v*v;const rms=Math.sqrt(s/LF.buf.length);return Math.min(1,Math.max(0,(rms-.012)*7))}
   if(LF.sim){const s=Math.abs(Math.sin(2*Math.PI*3.7*t))*.6+Math.abs(Math.sin(2*Math.PI*5.3*t+1.3))*.4;return .7*s*lfSm(.15,.35,Math.abs(Math.sin(2*Math.PI*.45*t+.4)))}
   return 0}
-// Cuerpo vivo (igual que bodyWarp en avatar_body.go): respira, asiente e
-// inclina la cabeza deformando la imagen por dentro; los bordes no se mueven.
-function lfBody(p,S,f,bp){const out=new Uint8ClampedArray(p.length),o=[0,0,0,0],sm=lfSm;
-  const ex=(f.lx+f.rx)/2,ey=(f.ly+f.ry)/2,d=Math.hypot(f.rx-f.lx,f.ry-f.ly),hx=ex,hy=(ey+f.my)/2,chin=f.my+.55*d,ny=chin+.2*d,sy=Math.min(chin+.6*d,.88);
-  const c=Math.cos(bp.tilt),s=Math.sin(bp.tilt);
-  for(let y=0;y<S;y++){const v=(y+.5)/S,eY=sm(.02,.1,v)*sm(.02,.1,1-v),body=sm(1,sy,v),chest=sm(1,sy+d,v)*sm(hy,sy,v),hv=sm(ny+.5*d,ny-.1*d,v);
-    for(let x=0;x<S;x++){const u=(x+.5)/S,e=eY*sm(.02,.1,u)*sm(.02,.1,1-u);let dx=0,dy=0;
-      if(e>0){const wx=sm(3.4*d,2.2*d,Math.abs(u-hx));dy-=.008*bp.breath*body*wx;dx+=.012*bp.breath*(u-hx)*chest*wx;
-        const wh=sm(1.9*d,1.05*d,Math.hypot(u-hx,(v-hy)*.85))*hv;
-        if(wh>0){const px=u-hx,py=v-ny;dx+=wh*(px*c-py*s-px);dy+=wh*(px*s+py*c-py+.14*d*bp.nod)}
-        dx*=e;dy*=e}
-      lfSample(p,S,(u-dx)*S-.5,(v-dy)*S-.5,o);const i=(y*S+x)*4;out[i]=o[0];out[i+1]=o[1];out[i+2]=o[2];out[i+3]=o[3]}}
+// Cuerpo vivo (igual que bodyWarp en avatar_body.go): el personaje respira
+// (hombros y pecho suben como un bloque, la cabeza algo menos), asiente e
+// inclina la cabeza; el fondo y los bordes no se mueven.
+function lfField(S,f,mask,plate){const sm=lfSm,ex=(f.lx+f.rx)/2,ey=(f.ly+f.ry)/2,d=Math.hypot(f.rx-f.lx,f.ry-f.ly),hx=ex,hy=(ey+f.my)/2,chin=f.my+.55*d,ny=chin+.2*d,sy=Math.min(chin+.6*d,.88),low=Math.min(1.02,sy+2.6*d);
+  const idx=[],up=[],wide=[],head=[],px=[],py=[];
+  for(let y=0;y<S;y++){const v=(y+.5)/S,eY=sm(.02,.1,v)*sm(.02,.1,1-v),lift=sm(low,sy,v),chest=sm(low,sy+.4*d,v)*sm(hy,sy,v),hv=sm(ny+.5*d,ny-.1*d,v);
+    if(eY<=0||lift<=0)continue;
+    for(let x=0;x<S;x++){const u=(x+.5)/S,e=eY*sm(.02,.1,u)*sm(.02,.1,1-u);if(e<=0)continue;
+      const wh=hv*sm(3.6*d,2.6*d,Math.abs(u-hx));
+      idx.push(y*S+x);up.push(.008*lift*(1-.4*wh)*e);wide.push(.012*(u-hx)*chest*(1-wh)*e);head.push(wh*e);px.push(u-hx);py.push(v-ny)}}
+  return {S,d,idx,up,wide,head,px,py,mask,plate}}
+function lfBody(p,F,bp){const S=F.S,out=new Uint8ClampedArray(p),m=F.mask,pl=F.plate,c=Math.cos(bp.tilt),s=Math.sin(bp.tilt),nod=.14*F.d*bp.nod,acc=[0,0,0,0];
+  for(let k=0;k<F.idx.length;k++){const id=F.idx[k],x=id%S,y=(id-x)/S,wh=F.head[k],X=F.px[k],Y=F.py[k];
+    const dx=F.wide[k]*bp.breath+wh*(X*c-Y*s-X),dy=-F.up[k]*bp.breath+wh*(X*s+Y*c-Y+nod);
+    const fx=x-dx*S,fy=y-dy*S,x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0;
+    acc[0]=acc[1]=acc[2]=acc[3]=0;let wm=0;
+    for(let q=0;q<4;q++){const xx=Math.min(S-1,Math.max(0,x0+(q&1))),yy=Math.min(S-1,Math.max(0,y0+(q>>1))),w=(q&1?ax:1-ax)*(q>>1?ay:1-ay),mv=m[yy*S+xx];
+      if(mv<=0)continue;const i=(yy*S+xx)*4,ww=w*mv;acc[0]+=ww*p[i];acc[1]+=ww*p[i+1];acc[2]+=ww*p[i+2];acc[3]+=ww*p[i+3];wm+=ww}
+    const m0=m[id];if(wm===0&&m0===0)continue;const o=id*4;
+    for(let ch=0;ch<4;ch++){const P=pl[o+ch],Sv=p[o+ch];out[o+ch]=acc[ch]+P*(1-wm)+(1-m0)*(Sv-P)}}
   return out}
 function lfFrame(){
   if(!LF.on)return;LF.raf=requestAnimationFrame(lfFrame);
@@ -1432,7 +1448,7 @@ function lfFrame(){
   if(open<.98){lfEye(d,p,S,f.lx*S,f.ly*S,D,open);lfEye(d,p,S,f.rx*S,f.ry*S,D,open)}
   if(m>.02)lfMouth(d,p,S,f.mx*S,f.my*S,D,m);
   // El cuerpo respira y la cabeza acompaña al habla (el encuadre no se mueve).
-  if(!RM.matches)d.set(lfBody(d.slice(),S,f,{breath:Math.sin(2*Math.PI*t/4),tilt:.012*Math.sin(.9*t)+.015*m*Math.sin(2.3*t),nod:.25*m*Math.sin(5*t)}));
+  if(!RM.matches&&LF.fld)d.set(lfBody(d.slice(),LF.fld,{breath:Math.sin(2*Math.PI*t/4),tilt:.012*Math.sin(.9*t)+.015*m*Math.sin(2.3*t),nod:.25*m*Math.sin(5*t)}));
   LF.ctx.putImageData(out,0,0);
   for(const el of LF.els){const c=el.querySelector('canvas.lf');if(!c||!c.isConnected)continue;c.getContext('2d').drawImage(LF.cv,0,0);c.style.transform=''}
 }

@@ -481,7 +481,7 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 	}
 	if body != nil {
 		warped = image.NewRGBA(base.Bounds())
-		field = newBodyField(base.Bounds().Dx(), face)
+		field = cachedBodyField(base, face)
 	}
 	for i := range frames {
 		t := float64(i) / float64(nf)

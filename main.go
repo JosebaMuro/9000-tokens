@@ -16,7 +16,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.14.0"
+var version = "1.14.0.a"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.

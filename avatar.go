@@ -22,7 +22,7 @@ import (
 // avatares, avatarVersion pasa a ser «versión de Infinito + letra»
 // (1.9.0 → 1.9.0.a; en la 1.10.0, si se toca: 1.10.0.a, y otra vez: 1.10.0.b).
 // Si no cambia, se deja igual y el release lleva una copia de la misma app.
-var avatarVersion = "1.14.0.a"
+var avatarVersion = "1.14.0.b"
 
 // Avatares animados al estilo de Meta Muse.
 //

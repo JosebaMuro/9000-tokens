@@ -50,8 +50,9 @@ animados → Abrir el editor de avatares**.
    Necesita internet y tarda unos minutos.
 4. Pulsa **Crear**. La imagen se recorta en cuadrado y cobra vida: parpadea
    y mueve la boca de forma distinta en cada estado, respira, y la cabeza y
-   los hombros se mueven con naturalidad. El encuadre no se mueve y no se
-   añaden adornos.
+   los hombros se mueven con naturalidad. Solo se mueve el personaje: se
+   separa del fondo siguiendo su contorno y el fondo se queda quieto. El
+   encuadre no se mueve y no se añaden adornos.
 
 ## 4. Los estados
 

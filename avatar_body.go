@@ -91,9 +91,15 @@ func bodyGeom(f *FaceMarks) (hx, hy, d, ny, sy float64) {
 }
 
 // bodyField guarda, para cada punto, cuánto le afecta cada movimiento del
-// cuerpo. No cambia entre fotogramas, así que se calcula una vez por clip y
-// cada fotograma solo combina los pesos (en el móvil, calcularlo en cada
-// fotograma dejaba la CPU al máximo el doble de tiempo).
+// cuerpo, la silueta del personaje y el fondo sin él. No cambia entre
+// fotogramas, así que se calcula una vez por clip y cada fotograma solo
+// combina los pesos (en el móvil, calcularlo en cada fotograma dejaba la CPU
+// al máximo el doble de tiempo).
+//
+// Joseba (2026-12-17): «la respiración parece que estén estirando la imagen».
+// Ahora solo se mueve el personaje (su silueta, avatar_mask.go) sobre el fondo
+// quieto, y al respirar suben los hombros y el pecho como un bloque: la
+// cabeza los acompaña algo menos y de cintura para abajo no se mueve nada.
 type bodyField struct {
 	n          int
 	d          float64
@@ -101,39 +107,39 @@ type bodyField struct {
 	up, wide   []float32 // respirar: subir y ensanchar el pecho
 	sway, head []float32 // mecerse y peso de la cabeza
 	px, py     []float32 // posición respecto al cuello
+	mask       []float32 // cuánto es personaje cada punto (n×n)
+	plate      *image.RGBA
 }
 
 func newBodyField(n int, f *FaceMarks) *bodyField {
 	hx, hy, d, ny, sy := bodyGeom(f)
 	bf := &bodyField{n: n, d: d}
 	fn := float64(n)
+	// Hasta dónde llega la respiración por abajo: el pecho y el vientre; las
+	// piernas y lo que esté más abajo se quedan quietos.
+	low := math.Min(1.02, sy+2.6*d)
 	for y := 0; y < n; y++ {
 		v := (float64(y) + .5) / fn
 		edgeY := smoothstep(.02, .1, v) * smoothstep(.02, .1, 1-v)
 		if edgeY <= 0 {
 			continue
 		}
-		body := smoothstep(1, sy, v)                            // del borde de abajo a los hombros
-		chest := smoothstep(1, sy+d, v) * smoothstep(hy, sy, v) // la zona del pecho
-		hv := smoothstep(ny+.5*d, ny-.1*d, v)
+		lift := smoothstep(low, sy, v)                               // 0 abajo, 1 de los hombros para arriba
+		chest := smoothstep(low, sy+.4*d, v) * smoothstep(hy, sy, v) // la zona del pecho
+		hv := smoothstep(ny+.5*d, ny-.1*d, v)                        // por encima del cuello: cabeza
 		for x := 0; x < n; x++ {
 			u := (float64(x) + .5) / fn
 			e := edgeY * smoothstep(.02, .1, u) * smoothstep(.02, .1, 1-u)
-			if e <= 0 {
+			if e <= 0 || lift <= 0 {
 				continue
 			}
-			wx := smoothstep(3.4*d, 2.2*d, math.Abs(u-hx)) // ancho del cuerpo
-			wh := 0.0
-			if hv > 0 {
-				wh = smoothstep(1.9*d, 1.05*d, math.Hypot(u-hx, (v-hy)*.85)) * hv
-			}
-			if wx <= 0 && wh <= 0 {
-				continue
-			}
+			// Por encima del cuello todo es cabeza (pelo y adornos incluidos).
+			wh := hv * smoothstep(3.6*d, 2.6*d, math.Abs(u-hx))
+			up := lift * (1 - .4*wh) // la cabeza sube algo menos que los hombros
 			bf.idx = append(bf.idx, int32(y*n+x))
-			bf.up = append(bf.up, float32(bodyBreath*body*wx*e))
-			bf.wide = append(bf.wide, float32(bodyChest*(u-hx)*chest*wx*e))
-			bf.sway = append(bf.sway, float32(bodySway*body*wx*e))
+			bf.up = append(bf.up, float32(bodyBreath*up*e))
+			bf.wide = append(bf.wide, float32(bodyChest*(u-hx)*chest*(1-wh)*e))
+			bf.sway = append(bf.sway, float32(bodySway*lift*e))
 			bf.head = append(bf.head, float32(wh*e))
 			bf.px = append(bf.px, float32(u-hx))
 			bf.py = append(bf.py, float32(v-ny))
@@ -142,10 +148,17 @@ func newBodyField(n int, f *FaceMarks) *bodyField {
 	return bf
 }
 
-// bodyWarp deforma src en dst según bp. Toma cada punto de dst del sitio de
-// src del que viene; fuera del personaje y en los bordes no se mueve nada.
+// newBodyFieldFor: el campo más la silueta y el fondo de esta imagen.
+func newBodyFieldFor(img *image.RGBA, f *FaceMarks) *bodyField {
+	bf := newBodyField(img.Bounds().Dx(), f)
+	bf.mask = figureMask(img, f)
+	bf.plate = backPlate(img, bf.mask)
+	return bf
+}
+
+// bodyWarp deforma src en dst según bp: el personaje se mueve y el fondo no.
 func bodyWarp(dst, src *image.RGBA, f *FaceMarks, bp bodyPose) {
-	newBodyField(src.Bounds().Dx(), f).warp(dst, src, bp)
+	newBodyFieldFor(src, f).warp(dst, src, bp)
 }
 
 func (bf *bodyField) warp(dst, src *image.RGBA, bp bodyPose) {
@@ -157,6 +170,7 @@ func (bf *bodyField) warp(dst, src *image.RGBA, bp bodyPose) {
 	fn := float64(n)
 	cosT, sinT := math.Cos(bp.tilt), math.Sin(bp.tilt)
 	nod := bodyNod * bf.d * bp.nod
+	m, pl := bf.mask, bf.plate
 	for k, id := range bf.idx {
 		x, y := int(id)%n, int(id)/n
 		px, py, wh := float64(bf.px[k]), float64(bf.py[k]), float64(bf.head[k])
@@ -164,22 +178,50 @@ func (bf *bodyField) warp(dst, src *image.RGBA, bp bodyPose) {
 		// inclina alrededor del cuello.
 		dx := float64(bf.wide[k])*bp.breath + float64(bf.sway[k])*bp.sway + wh*(px*cosT-py*sinT-px)
 		dy := -float64(bf.up[k])*bp.breath + wh*(px*sinT+py*cosT-py+nod)
-		u, v := (float64(x)+.5)/fn, (float64(y)+.5)/fn
-		fx, fy := (u-dx)*fn-.5, (v-dy)*fn-.5
-		x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
-		if x0 < 0 || y0 < 0 || x0+1 >= n || y0+1 >= n {
+		fx, fy := (float64(x)+.5-dx*fn)-.5, (float64(y)+.5-dy*fn)-.5
+		o := y*dst.Stride + x*4
+		if m == nil {
 			r, g, b, a := pmSample(src, fx, fy)
 			setPM(dst, x, y, r, g, b, a)
 			continue
 		}
-		// Muestreo bilineal directo (lo normal: el punto cae dentro).
+		// Personaje movido sobre el fondo quieto:
+		//   salida = P·m movido + fondo·(1 − m movido) + (1 − m)·(src − fondo)
+		// (el último término deja la imagen idéntica donde no hay movimiento).
+		x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
 		ax, ay := fx-float64(x0), fy-float64(y0)
-		w00, w10, w01, w11 := (1-ax)*(1-ay), ax*(1-ay), (1-ax)*ay, ax*ay
-		i0 := y0*src.Stride + x0*4
-		i1 := i0 + src.Stride
-		sp, o := src.Pix, y*dst.Stride+x*4
+		var acc [4]float64
+		wm := 0.0
+		for q := 0; q < 4; q++ {
+			xx, yy := x0+q&1, y0+q>>1
+			w := (1 - ax) * (1 - ay)
+			switch q {
+			case 1:
+				w = ax * (1 - ay)
+			case 2:
+				w = (1 - ax) * ay
+			case 3:
+				w = ax * ay
+			}
+			xx, yy = min(n-1, max(0, xx)), min(n-1, max(0, yy))
+			mv := float64(m[yy*n+xx])
+			if mv <= 0 {
+				continue
+			}
+			i := yy*src.Stride + xx*4
+			for c := 0; c < 4; c++ {
+				acc[c] += w * mv * float64(src.Pix[i+c])
+			}
+			wm += w * mv
+		}
+		m0 := float64(m[y*n+x])
+		if wm == 0 && m0 == 0 {
+			continue // fondo puro: no cambia
+		}
 		for c := 0; c < 4; c++ {
-			dst.Pix[o+c] = uint8(float64(sp[i0+c])*w00 + float64(sp[i0+4+c])*w10 + float64(sp[i1+c])*w01 + float64(sp[i1+4+c])*w11 + .5)
+			p, s := float64(pl.Pix[o+c]), float64(src.Pix[o+c])
+			v := acc[c] + p*(1-wm) + (1-m0)*(s-p)
+			dst.Pix[o+c] = uint8(math.Max(0, math.Min(255, v+.5)))
 		}
 	}
 }
