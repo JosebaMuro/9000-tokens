@@ -28,8 +28,8 @@ import (
 
 // Crear un avatar animado a partir de una imagen, como hace Muse, pero sin IA:
 // la imagen se anima en local con movimientos distintos para cada estado
-// (respirar en reposo, balanceo al pensar, inclinarse al crear, saltar al
-// terminar…), sin adornos añadidos. Si hay ffmpeg los clips salen en MP4 H.264 como los de Muse;
+// (parpadear en reposo, mover los labios al pensar, sonreír al terminar…),
+// sin adornos ni movimientos de cámara: solo la propia imagen cobra vida. Si hay ffmpeg los clips salen en MP4 H.264 como los de Muse;
 // si no, en GIF animado. La IA (FreeLLMAPI) solo se usa si se pide: para crear
 // una pose distinta por estado a partir de la misma imagen.
 
@@ -187,83 +187,47 @@ func featherEdges(img *image.RGBA) {
 
 // ---------- Movimientos por estado ----------
 
-type pose struct {
-	scale, rot, dx, dy, alpha float64 // rot en radianes; dx, dy en fracción del lado
-}
-
+// motion: cuánto dura el clip de un estado. Joseba (2026-12-17): el encuadre
+// no se mueve (ni zoom, ni giros, ni desplazamientos, ni fundidos); solo se
+// anima la propia imagen para que parezca viva: parpadea y mueve la boca
+// según el estado (expressionAt / customExpression).
 type motion struct {
 	seconds float64
-	pose    func(t float64) pose // t en [0,1)
 }
 
 func ease(t float64) float64 { return t * t * (3 - 2*t) }
 
 var motions = map[string]motion{
-	// Reposo: respira despacio y se balancea un poco.
-	"idle": {seconds: 4, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: 1 + .018*s, rot: .012 * math.Sin(2*math.Pi*t+1), dy: -.008 * s, alpha: 1}
-	}},
-	// Despertando: aparece, crece con un pequeño rebote y se asienta.
-	"waking": {seconds: 2.4, pose: func(t float64) pose {
-		if t < .55 {
-			u := ease(t / .55)
-			return pose{scale: .82 + .22*u, dy: .06 * (1 - u), alpha: u}
-		}
-		u := (t - .55) / .45
-		return pose{scale: 1.04 - .04*ease(u) + .01*math.Sin(2*math.Pi*u), alpha: 1}
-	}},
-	// Pensando: se mece de lado a lado.
-	"working": {seconds: 2, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: 1, rot: .045 * s, dx: .012 * s, dy: -.012 * math.Abs(math.Cos(2*math.Pi*t)), alpha: 1}
-	}},
-	// Esperando a sus ayudantes: respira y se balancea con calma.
-	"waiting_for_subagents": {seconds: 3, pose: func(t float64) pose {
-		return pose{scale: .97 + .01*math.Sin(4*math.Pi*t), rot: .02 * math.Sin(2*math.Pi*t), alpha: 1}
-	}},
-	// Creando algo: se inclina hacia delante, atareado.
-	"making_something": {seconds: 2.5, pose: func(t float64) pose {
-		s := math.Sin(2 * math.Pi * t)
-		return pose{scale: 1.02 + .02*math.Sin(4*math.Pi*t), rot: .03 * s, dy: .01 * s, alpha: 1}
-	}},
-	// ¡Hecho!: salta y crece.
-	"milestone_level_up": {seconds: 2.4, pose: func(t float64) pose {
-		jump := 0.0
-		if t < .5 {
-			jump = math.Sin(math.Pi * t / .5)
-		}
-		return pose{scale: 1 + .06*jump, rot: .05 * math.Sin(6*math.Pi*t) * (1 - t), dy: -.09 * jump, alpha: 1}
-	}},
+	// Reposo: parpadea de vez en cuando.
+	"idle": {seconds: 4},
+	// Despertando: abre los ojos y sonríe un poco.
+	"waking": {seconds: 2.4},
+	// Pensando: parpadea y mueve los labios.
+	"working": {seconds: 2},
+	// Esperando a sus ayudantes: parpadea con calma.
+	"waiting_for_subagents": {seconds: 3},
+	// Creando algo: parpadea y murmura.
+	"making_something": {seconds: 2.5},
+	// ¡Hecho!: abre la boca de alegría.
+	"milestone_level_up": {seconds: 2.4},
 }
 
 // clipStates: estados que llevan clip propio (connecting usa idle y
 // waiting_for_subagents tiene el suyo aunque Muse reutilice working).
 var clipStates = []string{"waking", "idle", "working", "waiting_for_subagents", "making_something", "milestone_level_up"}
 
-// renderFrame dibuja un fotograma: fondo y la imagen transformada. Joseba
-// (2026-12-16): sin estrellas, confeti ni otros adornos añadidos; solo el
-// movimiento del propio personaje.
-func renderFrame(dst, base *image.RGBA, bg color.RGBA, p pose) {
+// renderFrame dibuja un fotograma: el fondo y la imagen, siempre en el mismo
+// sitio y al mismo tamaño (sin adornos ni movimientos de cámara).
+func renderFrame(dst, base *image.RGBA, bg color.RGBA) {
 	n := dst.Bounds().Dx()
 	bs := base.Bounds().Dx()
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{bg}, image.Point{}, draw.Src)
-	// El personaje ocupa el 90 % para dejar sitio al movimiento.
-	sc := p.scale * .9 * float64(n) / float64(bs)
-	cos, sin := math.Cos(-p.rot), math.Sin(-p.rot)
-	cx := float64(n)/2 + p.dx*float64(n)
-	cy := float64(n)/2 + p.dy*float64(n)
-	half := float64(bs) / 2
+	sc := float64(bs) / float64(n)
 	pix := dst.Pix
 	for y := 0; y < n; y++ {
 		for x := 0; x < n; x++ {
-			ux, uy := (float64(x)+.5-cx)/sc, (float64(y)+.5-cy)/sc
-			sx, sy := ux*cos-uy*sin+half-.5, ux*sin+uy*cos+half-.5
-			if sx < -1 || sy < -1 || sx > float64(bs) || sy > float64(bs) {
-				continue
-			}
-			c := bilinearRGBA(base, sx, sy)
-			a := float64(c.A) / 255 * p.alpha
+			c := bilinearRGBA(base, (float64(x)+.5)*sc-.5, (float64(y)+.5)*sc-.5)
+			a := float64(c.A) / 255
 			if a <= 0 {
 				continue
 			}
@@ -508,7 +472,7 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 			faceFrame(work, base, face, open, mouth)
 			src = work
 		}
-		renderFrame(f, src, bg, m.pose(t))
+		renderFrame(f, src, bg)
 		frames[i] = f
 	}
 	return frames

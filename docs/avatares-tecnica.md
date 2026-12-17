@@ -58,14 +58,17 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
    cuadrado (en retratos, centrado algo arriba).
 2. Difumina los bordes (`featherEdges`) y toma como fondo la mediana del
    borde superior y laterales (`borderColor`).
-3. Para cada estado, `motions[estado]` da una pose por instante (escala,
-   giro, desplazamiento, opacidad): respirar (idle), aparecer con rebote
-   (waking), mecerse (working), balancearse con calma (waiting), inclinarse
-   atareado (making), saltar (milestone). Desde la 1.13.0.b no se dibuja
-   ningún adorno encima (ni estrellas, ni confeti, ni corazones, ni tintes):
-   solo se mueve el personaje, y a la IA se le pide lo mismo (`noEffects`).
-   `TestAnimationsAddNoEffects` lo comprueba.
-   `renderFrame` transforma con muestreo bilineal (RGBA premultiplicado).
+3. Para cada estado, `motions[estado]` da la duración del clip y
+   `expressionAt` (o `customExpression` en los estados propios) los ojos y la
+   boca en cada instante: parpadear (idle), abrir los ojos y sonreír
+   (waking), mover los labios (working, making), abrir la boca de alegría
+   (milestone). Solo se anima la propia imagen: desde la 1.13.0.b no se dibuja
+   ningún adorno (ni estrellas, ni confeti, ni corazones, ni tintes; a la IA
+   se le pide lo mismo con `noEffects`) y desde la 1.13.0.c el encuadre no se
+   mueve (ni zoom, ni giros, ni desplazamientos, ni fundidos).
+   `TestAnimationsAddNoEffects` y `TestAnimationsKeepFrameStill` lo
+   comprueban. `renderFrame` escala la imagen al tamaño del clip con
+   muestreo bilineal (RGBA premultiplicado).
 4. Codifica:
    - **MP4**: `ffmpeg -f rawvideo -pix_fmt rgba … -c:v libx264 -pix_fmt yuv420p
      -movflags +faststart`, 480×480 a 25 fps (`ffmpegPath`, `INFINITO_FFMPEG`). Orden de búsqueda:
@@ -162,8 +165,8 @@ situacion, escena), `description`, `action` (prompt con la acción a representar
 (`animations/x-<id>.<mp4|gif>`) y `pose` (`poses/<id>.png`, la imagen de la
 IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
 
-- Movimientos en `customMotions` (pose + adorno por fotograma, igual que los
-  de Muse). `guessMotion` elige por palabras de la descripción.
+- Movimientos en `customMotions` (duración y expresión de ojos y boca en
+  `customExpression`; sin adornos ni movimientos de cámara). `guessMotion` elige por palabras de la descripción.
 - `GenerateCustomState` crea o rehace; con IA pide la pose a FreeLLMAPI
   (`/images/generations` con `image`) con `customPrompt` (tipo + descripción + acción); sin IA reutiliza la
   pose guardada si la hay. `RemoveCustomState` borra el estado y sus archivos.
@@ -200,7 +203,7 @@ IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
 - **En vivo** (`gui/index.html`, `lf*`): la misma deformación en JavaScript
   sobre la imagen fija (256 px) en un `<canvas>`. Al hablar, el audio de
   `/app/api/speak` pasa por un `AnalyserNode` (RMS → apertura de la boca),
-  parpadeos al azar cada 2–6 s y pequeños giros de cabeza. Sin audio de
+  parpadeos al azar cada 2–6 s; la imagen no se mueve ni gira. Sin audio de
   FreeLLMAPI usa `speechSynthesis` con un ritmo de sílabas simulado.
 - **Configuración**: `avatar_sin_voz` (la voz está activada por defecto) y
   `avatar_voz` (alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer o

@@ -1,5 +1,28 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.13.0.c (arreglo): **la imagen del avatar ya no se mueve: solo cobra vida**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- Fuera el movimiento del encuadre y los demás efectos: ni zoom, ni giros,
+  ni desplazamientos, ni saltos, ni fundidos, ni el aro que latía alrededor
+  del avatar mientras la IA trabajaba. La imagen se queda quieta, en su
+  sitio y a su tamaño.
+- Solo se anima la propia imagen para que parezca viva: parpadea y mueve
+  la boca de forma distinta en cada estado (abre los ojos al despertar,
+  mueve los labios al pensar, sonríe al terminar…). En los estados propios
+  la expresión sigue la descripción: mirada caída si es tristeza, ojos muy
+  abiertos si es sorpresa, sonrisa tierna si es amor, etc.
+- Al hablar con voz, la boca sigue el audio y parpadea, sin mover la cabeza.
+- Para que se mueva, el avatar necesita los ojos y la boca marcados (se
+  encuentran solos o con «Ojos y boca» en el editor). Pulsa «Rehacer
+  animaciones» en los avatares que ya tenías.
+- **Versiones**: Infinito **1.13.0.c** e Infinito Avatares **1.13.0.d**.
+- **Código fuente** de las dos apps:
+  `infinito-1.13.0.c-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.13.0.d-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.13.0.b (arreglo): **animaciones sin estrellas ni adornos añadidos**.
 
 En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
