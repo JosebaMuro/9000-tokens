@@ -49,8 +49,9 @@ animados → Abrir el editor de avatares**.
    (anime 3D, pixel art…). La primera vez instala y arranca FreeLLMAPI solo.
    Necesita internet y tarda unos minutos.
 4. Pulsa **Crear**. La imagen se recorta en cuadrado y cobra vida: parpadea
-   y mueve la boca de forma distinta en cada estado. El encuadre no se mueve
-   y no se añaden adornos.
+   y mueve la boca de forma distinta en cada estado, respira, y la cabeza y
+   los hombros se mueven con naturalidad. El encuadre no se mueve y no se
+   añaden adornos.
 
 ## 4. Los estados
 
@@ -139,8 +140,8 @@ Las escenas y estados de ánimo propios también parpadean y gesticulan según
 su movimiento (sorpresa, alegría, cansancio…).
 
 **Voz**: en Infinito, la IA lee sus respuestas en voz alta y su avatar habla
-con ellas: la boca sigue el volumen del audio y parpadea al azar (la imagen
-no se mueve). Se configura en Ajustes → Avatares animados → «Voz del
+con ellas: la boca sigue el volumen del audio, parpadea al azar, respira y
+mueve un poco la cabeza al hablar (el encuadre no se mueve). Se configura en Ajustes → Avatares animados → «Voz del
 avatar» (activada por defecto; se puede quitar y elegir la voz). Cada
 respuesta tiene además un botón de altavoz para escucharla otra vez. La voz
 es la de FreeLLMAPI; si no responde, se usa la voz del sistema. En las dos

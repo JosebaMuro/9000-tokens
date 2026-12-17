@@ -291,37 +291,50 @@ func buildPalette(frames []*image.RGBA) color.Palette {
 			pts = append(pts, px{p[i], p[i+1], p[i+2]})
 		}
 	}
-	boxes := [][]px{pts}
-	for len(boxes) < 256 {
+	// Corte por la mediana: cada caja guarda su canal de más rango al crearla
+	// (antes se recalculaba en las 256 vueltas y era lo más lento del GIF).
+	type box struct {
+		p      []px
+		bc, br int
+	}
+	mk := func(b []px) box {
+		lo, hi := [3]int{255, 255, 255}, [3]int{}
+		for _, p := range b {
+			for c, v := range [3]int{int(p.r), int(p.g), int(p.b)} {
+				lo[c], hi[c] = min(lo[c], v), max(hi[c], v)
+			}
+		}
+		bx := box{p: b, br: -1}
+		for c := 0; c < 3; c++ {
+			if hi[c]-lo[c] > bx.br {
+				bx.bc, bx.br = c, hi[c]-lo[c]
+			}
+		}
+		return bx
+	}
+	bxs := []box{mk(pts)}
+	for len(bxs) < 256 {
 		// Partir la caja con más rango.
-		bi, bc, br := -1, 0, -1
-		for i, b := range boxes {
-			if len(b) < 2 {
-				continue
-			}
-			var lo, hi [3]int
-			lo = [3]int{255, 255, 255}
-			for _, p := range b {
-				for c, v := range [3]int{int(p.r), int(p.g), int(p.b)} {
-					lo[c], hi[c] = min(lo[c], v), max(hi[c], v)
-				}
-			}
-			for c := 0; c < 3; c++ {
-				if hi[c]-lo[c] > br {
-					bi, bc, br = i, c, hi[c]-lo[c]
-				}
+		bi, br := -1, -1
+		for i, b := range bxs {
+			if len(b.p) >= 2 && b.br > br {
+				bi, br = i, b.br
 			}
 		}
 		if bi < 0 || br == 0 {
 			break
 		}
-		b := boxes[bi]
+		b, bc := bxs[bi].p, bxs[bi].bc
 		sort.Slice(b, func(i, j int) bool {
 			return [3]uint8{b[i].r, b[i].g, b[i].b}[bc] < [3]uint8{b[j].r, b[j].g, b[j].b}[bc]
 		})
 		m := len(b) / 2
-		boxes[bi] = b[:m]
-		boxes = append(boxes, b[m:])
+		bxs[bi] = mk(b[:m])
+		bxs = append(bxs, mk(b[m:]))
+	}
+	boxes := make([][]px, len(bxs))
+	for i, b := range bxs {
+		boxes[i] = b.p
 	}
 	pal := color.Palette{}
 	for _, b := range boxes {
@@ -451,17 +464,24 @@ func writeClipFile(dir, rel, format, ff string, frames []*image.RGBA, fps int) e
 
 func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.RGBA, face *FaceMarks) []*image.RGBA {
 	m := motions[state]
-	return renderMotion(base, m, size, fps, bg, accent, face, func(t float64) (float64, float64) { return expressionAt(state, t, m.seconds) })
+	return renderMotion(base, m, size, fps, bg, accent, face, func(t float64) (float64, float64) { return expressionAt(state, t, m.seconds) },
+		func(t float64) bodyPose { return bodyAt(state, t, m.seconds) })
 }
 
-// renderMotion dibuja los fotogramas de un movimiento; si se conoce la cara,
-// además parpadea y mueve la boca según expr (segundos → ojos, boca).
-func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RGBA, face *FaceMarks, expr func(float64) (float64, float64)) []*image.RGBA {
+// renderMotion dibuja los fotogramas de un movimiento: si se conoce la cara,
+// parpadea y mueve la boca según expr (segundos → ojos, boca), y el cuerpo
+// respira y se mueve según body (avatar_body.go). El encuadre no se mueve.
+func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RGBA, face *FaceMarks, expr func(float64) (float64, float64), body func(float64) bodyPose) []*image.RGBA {
 	nf := int(m.seconds * float64(fps))
 	frames := make([]*image.RGBA, nf)
-	var work *image.RGBA
-	if face.valid() {
+	var work, warped *image.RGBA
+	var field *bodyField
+	if face.valid() && expr != nil {
 		work = image.NewRGBA(base.Bounds())
+	}
+	if body != nil {
+		warped = image.NewRGBA(base.Bounds())
+		field = newBodyField(base.Bounds().Dx(), face)
 	}
 	for i := range frames {
 		t := float64(i) / float64(nf)
@@ -471,6 +491,10 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 			open, mouth := expr(t * m.seconds)
 			faceFrame(work, base, face, open, mouth)
 			src = work
+		}
+		if warped != nil {
+			field.warp(warped, src, body(t*m.seconds))
+			src = warped
 		}
 		renderFrame(f, src, bg)
 		frames[i] = f
