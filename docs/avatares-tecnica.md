@@ -66,8 +66,13 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
    ningún adorno (ni estrellas, ni confeti, ni corazones, ni tintes; a la IA
    se le pide lo mismo con `noEffects`) y desde la 1.13.0.c el encuadre no se
    mueve (ni zoom, ni giros, ni desplazamientos, ni fundidos).
-   `TestAnimationsAddNoEffects` y `TestAnimationsKeepFrameStill` lo
-   comprueban. `renderFrame` escala la imagen al tamaño del clip con
+   Desde la 1.14.0 también se anima el cuerpo (`avatar_body.go`): `bodyAt`
+   / `customBody` dan respiración, asentir, inclinar la cabeza y vaivén de
+   hombros, y `bodyWarp` deforma la imagen por dentro alrededor del cuello y
+   el pecho (con la cara marcada; sin ella supone un retrato centrado). Los
+   bordes del fotograma no se mueven nunca.
+   `TestAnimationsAddNoEffects`, `TestAnimationsKeepFrameStill` y
+   `TestAnimationsMoveBody` lo comprueban. `renderFrame` escala la imagen al tamaño del clip con
    muestreo bilineal (RGBA premultiplicado).
 4. Codifica:
    - **MP4**: `ffmpeg -f rawvideo -pix_fmt rgba … -c:v libx264 -pix_fmt yuv420p
@@ -203,7 +208,9 @@ IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
 - **En vivo** (`gui/index.html`, `lf*`): la misma deformación en JavaScript
   sobre la imagen fija (256 px) en un `<canvas>`. Al hablar, el audio de
   `/app/api/speak` pasa por un `AnalyserNode` (RMS → apertura de la boca),
-  parpadeos al azar cada 2–6 s; la imagen no se mueve ni gira. Sin audio de
+  parpadeos al azar cada 2–6 s, y el cuerpo respira y la cabeza acompaña
+  al habla (`lfBody`, la misma deformación que `bodyWarp`); el encuadre no se
+  mueve. Sin audio de
   FreeLLMAPI usa `speechSynthesis` con un ritmo de sílabas simulado.
 - **Configuración**: `avatar_sin_voz` (la voz está activada por defecto) y
   `avatar_voz` (alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer o

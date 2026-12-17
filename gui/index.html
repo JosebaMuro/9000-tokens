@@ -1410,6 +1410,19 @@ function lfLevel(t){
   if(LF.an){LF.an.getFloatTimeDomainData(LF.buf);let s=0;for(const v of LF.buf)s+=v*v;const rms=Math.sqrt(s/LF.buf.length);return Math.min(1,Math.max(0,(rms-.012)*7))}
   if(LF.sim){const s=Math.abs(Math.sin(2*Math.PI*3.7*t))*.6+Math.abs(Math.sin(2*Math.PI*5.3*t+1.3))*.4;return .7*s*lfSm(.15,.35,Math.abs(Math.sin(2*Math.PI*.45*t+.4)))}
   return 0}
+// Cuerpo vivo (igual que bodyWarp en avatar_body.go): respira, asiente e
+// inclina la cabeza deformando la imagen por dentro; los bordes no se mueven.
+function lfBody(p,S,f,bp){const out=new Uint8ClampedArray(p.length),o=[0,0,0,0],sm=lfSm;
+  const ex=(f.lx+f.rx)/2,ey=(f.ly+f.ry)/2,d=Math.hypot(f.rx-f.lx,f.ry-f.ly),hx=ex,hy=(ey+f.my)/2,chin=f.my+.55*d,ny=chin+.2*d,sy=Math.min(chin+.6*d,.88);
+  const c=Math.cos(bp.tilt),s=Math.sin(bp.tilt);
+  for(let y=0;y<S;y++){const v=(y+.5)/S,eY=sm(.02,.1,v)*sm(.02,.1,1-v),body=sm(1,sy,v),chest=sm(1,sy+d,v)*sm(hy,sy,v),hv=sm(ny+.5*d,ny-.1*d,v);
+    for(let x=0;x<S;x++){const u=(x+.5)/S,e=eY*sm(.02,.1,u)*sm(.02,.1,1-u);let dx=0,dy=0;
+      if(e>0){const wx=sm(3.4*d,2.2*d,Math.abs(u-hx));dy-=.008*bp.breath*body*wx;dx+=.012*bp.breath*(u-hx)*chest*wx;
+        const wh=sm(1.9*d,1.05*d,Math.hypot(u-hx,(v-hy)*.85))*hv;
+        if(wh>0){const px=u-hx,py=v-ny;dx+=wh*(px*c-py*s-px);dy+=wh*(px*s+py*c-py+.14*d*bp.nod)}
+        dx*=e;dy*=e}
+      lfSample(p,S,(u-dx)*S-.5,(v-dy)*S-.5,o);const i=(y*S+x)*4;out[i]=o[0];out[i+1]=o[1];out[i+2]=o[2];out[i+3]=o[3]}}
+  return out}
 function lfFrame(){
   if(!LF.on)return;LF.raf=requestAnimationFrame(lfFrame);
   const t=(performance.now()-LF.t0)/1000,S=LF.S,f=LF.a.face,D=Math.hypot(f.rx-f.lx,f.ry-f.ly)*S;
@@ -1418,8 +1431,9 @@ function lfFrame(){
   const out=LF.ctx.createImageData(S,S),d=out.data,p=LF.base.data;d.set(p);
   if(open<.98){lfEye(d,p,S,f.lx*S,f.ly*S,D,open);lfEye(d,p,S,f.rx*S,f.ry*S,D,open)}
   if(m>.02)lfMouth(d,p,S,f.mx*S,f.my*S,D,m);
+  // El cuerpo respira y la cabeza acompaña al habla (el encuadre no se mueve).
+  if(!RM.matches)d.set(lfBody(d.slice(),S,f,{breath:Math.sin(2*Math.PI*t/4),tilt:.012*Math.sin(.9*t)+.015*m*Math.sin(2.3*t),nod:.25*m*Math.sin(5*t)}));
   LF.ctx.putImageData(out,0,0);
-  // Solo cobran vida los ojos y la boca: la imagen no se mueve (Joseba, 2026-12-17).
   for(const el of LF.els){const c=el.querySelector('canvas.lf');if(!c||!c.isConnected)continue;c.getContext('2d').drawImage(LF.cv,0,0);c.style.transform=''}
 }
 function lfHush(){

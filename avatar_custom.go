@@ -271,7 +271,8 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 		ensureFace(a, src, false)
 		face = a.Face
 	}
-	frames := renderMotion(base, m, size, fps, bg, color.RGBA{0x5b, 0x3f, 0xd6, 255}, face, func(t float64) (float64, float64) { return customExpression(cs.Motion, t, m.seconds) })
+	frames := renderMotion(base, m, size, fps, bg, color.RGBA{0x5b, 0x3f, 0xd6, 255}, face, func(t float64) (float64, float64) { return customExpression(cs.Motion, t, m.seconds) },
+		func(t float64) bodyPose { return customBody(cs.Motion, t, m.seconds) })
 	if ctx.Err() != nil {
 		return nil, nil, ctx.Err()
 	}

@@ -72,8 +72,9 @@ el nombre de cada archivo (también `idle-and-connecting`, `working-and-waiting`
 ## Crear un avatar desde una imagen
 
 **Sin IA (por defecto).** Infinito recorta la imagen en cuadrado y la anima en
-tu equipo para que parezca viva: parpadea en reposo, mueve los labios al
-pensar y al crear, abre los ojos al despertar y sonríe al terminar. El
+tu equipo para que parezca viva: respira, parpadea en reposo, mueve los
+labios e inclina la cabeza al pensar, asiente al crear, levanta la cabeza al
+despertar y sonríe y se mece al terminar. El
 encuadre no se mueve (ni zoom ni giros) y no se añaden estrellas, confeti ni
 otros adornos; en los estados propios la expresión sigue la descripción. Los clips salen en **MP4 H.264 como los de Muse**
 con ffmpeg (las apps de Android lo traen dentro; en Termux: `pkg install

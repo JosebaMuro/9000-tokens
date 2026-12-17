@@ -451,17 +451,22 @@ func writeClipFile(dir, rel, format, ff string, frames []*image.RGBA, fps int) e
 
 func renderClip(base *image.RGBA, state string, size, fps int, bg, accent color.RGBA, face *FaceMarks) []*image.RGBA {
 	m := motions[state]
-	return renderMotion(base, m, size, fps, bg, accent, face, func(t float64) (float64, float64) { return expressionAt(state, t, m.seconds) })
+	return renderMotion(base, m, size, fps, bg, accent, face, func(t float64) (float64, float64) { return expressionAt(state, t, m.seconds) },
+		func(t float64) bodyPose { return bodyAt(state, t, m.seconds) })
 }
 
-// renderMotion dibuja los fotogramas de un movimiento; si se conoce la cara,
-// además parpadea y mueve la boca según expr (segundos → ojos, boca).
-func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RGBA, face *FaceMarks, expr func(float64) (float64, float64)) []*image.RGBA {
+// renderMotion dibuja los fotogramas de un movimiento: si se conoce la cara,
+// parpadea y mueve la boca según expr (segundos → ojos, boca), y el cuerpo
+// respira y se mueve según body (avatar_body.go). El encuadre no se mueve.
+func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RGBA, face *FaceMarks, expr func(float64) (float64, float64), body func(float64) bodyPose) []*image.RGBA {
 	nf := int(m.seconds * float64(fps))
 	frames := make([]*image.RGBA, nf)
-	var work *image.RGBA
-	if face.valid() {
+	var work, warped *image.RGBA
+	if face.valid() && expr != nil {
 		work = image.NewRGBA(base.Bounds())
+	}
+	if body != nil {
+		warped = image.NewRGBA(base.Bounds())
 	}
 	for i := range frames {
 		t := float64(i) / float64(nf)
@@ -471,6 +476,10 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 			open, mouth := expr(t * m.seconds)
 			faceFrame(work, base, face, open, mouth)
 			src = work
+		}
+		if warped != nil {
+			bodyWarp(warped, src, face, body(t*m.seconds))
+			src = warped
 		}
 		renderFrame(f, src, bg)
 		frames[i] = f
