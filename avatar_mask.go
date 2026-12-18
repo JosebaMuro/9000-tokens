@@ -21,7 +21,9 @@ import (
 //     los lados (por encima de la cara) son fondo.
 //  2. Modelo de color de cada parte (histogramas) combinado con la forma
 //     esperada de un retrato, repetido tres veces afinando cada vez.
-//  3. Se queda la parte unida a la cara, se rellenan huecos pequeños y un
+//  3. Se queda la parte unida a la cara más las piezas sueltas claramente
+//     del personaje que estén cerca (adornos, borlas), se rellenan los
+//     huecos rodeados de personaje (pelo oscuro sobre fondo oscuro) y un
 //     filtro guiado por la propia imagen ajusta el contorno a sus bordes
 //     (pelo, hombros) a resolución completa.
 //  4. Si el resultado no es creíble, se usa una silueta de retrato estándar.
@@ -107,7 +109,7 @@ func figureMask(img *image.RGBA, f *FaceMarks) []float32 {
 			post[i] = l * p / (l*p + (1-l)*(1-p))
 		}
 		post = guidedFilter(gray, post, W, 2, .01)
-		bin = keepFigure(openMask(post, W), seed, W)
+		bin = keepFigure(post, openMask(post, W), seed, W, int(d*float64(W)))
 		for i := range fg {
 			if bin[i] {
 				fg[i] = 1
@@ -214,7 +216,7 @@ func downRGB(img *image.RGBA, W int) (r, g, b, a []float64) {
 	return
 }
 
-const histN = 12 // niveles por canal en los histogramas de color
+const histN = 20 // niveles por canal en los histogramas de color
 
 func histBin(r, g, b float64) int {
 	q := func(v float64) int { return min(histN-1, max(0, int(v*histN/256))) }
@@ -328,36 +330,100 @@ func openMask(post []float64, W int) []float64 {
 	return out
 }
 
-// keepFigure: se queda con lo que está unido a la cara y rellena los huecos
-// pequeños (ojos oscuros, brillos) que el color confundió con fondo.
-func keepFigure(post []float64, seed []int8, W int) []bool {
+// keepFigure: se queda con lo que está unido a la cara (sin los hilos finos
+// que quita la apertura, op) y rescata las piezas sueltas claramente del
+// personaje que quedan cerca (adornos del pelo, borlas, flores colgando de
+// horquillas finas); luego rellena los huecos que el color confundió con
+// fondo (ojos oscuros, brillos, pelo oscuro sobre fondo oscuro rodeado de
+// personaje).
+func keepFigure(post, op []float64, seed []int8, W, near int) []bool {
 	fgc := make([]bool, W*W)
 	var q []int
 	for i, s := range seed {
-		if s > 0 && post[i] > .5 {
+		if s > 0 && op[i] > .5 {
 			fgc[i] = true
 			q = append(q, i)
 		}
 	}
+	nb := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 	for len(q) > 0 {
 		i := q[len(q)-1]
 		q = q[:len(q)-1]
 		x, y := i%W, i/W
-		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		for _, d := range nb {
 			xx, yy := x+d[0], y+d[1]
 			if xx < 0 || yy < 0 || xx >= W || yy >= W {
 				continue
 			}
 			j := yy*W + xx
-			if !fgc[j] && post[j] > .5 && seed[j] >= 0 {
+			if !fgc[j] && op[j] > .5 && seed[j] >= 0 {
 				fgc[j] = true
 				q = append(q, j)
 			}
 		}
 	}
+	// Distancia (en puntos) a lo ya elegido, hasta «near».
+	dist := make([]int, W*W)
+	for i := range dist {
+		dist[i] = -1
+		if fgc[i] {
+			dist[i] = 0
+			q = append(q, i)
+		}
+	}
+	for h := 0; h < len(q); h++ {
+		i := q[h]
+		if dist[i] >= near {
+			continue
+		}
+		x, y := i%W, i/W
+		for _, d := range nb {
+			xx, yy := x+d[0], y+d[1]
+			if xx < 0 || yy < 0 || xx >= W || yy >= W {
+				continue
+			}
+			if j := yy*W + xx; dist[j] < 0 {
+				dist[j] = dist[i] + 1
+				q = append(q, j)
+			}
+		}
+	}
+	seenP := make([]bool, W*W)
+	for s0 := range post {
+		if fgc[s0] || seenP[s0] || post[s0] <= .5 || seed[s0] < 0 {
+			continue
+		}
+		comp := []int{s0}
+		seenP[s0] = true
+		close, sum := false, 0.0
+		for k := 0; k < len(comp); k++ {
+			i := comp[k]
+			sum += post[i]
+			if dist[i] >= 0 {
+				close = true
+			}
+			x, y := i%W, i/W
+			for _, d := range nb {
+				xx, yy := x+d[0], y+d[1]
+				if xx < 0 || yy < 0 || xx >= W || yy >= W {
+					continue
+				}
+				j := yy*W + xx
+				if !seenP[j] && !fgc[j] && post[j] > .5 && seed[j] >= 0 {
+					seenP[j] = true
+					comp = append(comp, j)
+				}
+			}
+		}
+		if close && sum/float64(len(comp)) > .78 && len(comp) >= 3 {
+			for _, i := range comp {
+				fgc[i] = true
+			}
+		}
+	}
 	// Huecos: zonas de fondo pequeñas rodeadas de personaje.
 	seen := make([]bool, W*W)
-	limit := W * W * 3 / 200
+	limit := W * W / 20
 	for s := range fgc {
 		if fgc[s] || seen[s] {
 			continue

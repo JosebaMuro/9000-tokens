@@ -73,10 +73,12 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
    bordes del fotograma no se mueven nunca.
    Desde la 1.14.0.a solo se mueve el personaje (`avatar_mask.go`):
    `figureMask` separa personaje y fondo sin IA (semillas en cara/cuello y
-   en los bordes lejos del personaje; histogramas de color 12³ y de textura
+   en los bordes lejos del personaje; histogramas de color 20³ y de textura
    con una forma de retrato como prior, tres pasadas a 160 px; apertura
-   morfológica para quitar halos finos, se queda lo unido a la cara y rellena
-   huecos pequeños; filtro guiado a resolución completa para ajustar el
+   morfológica para quitar halos finos, se queda lo unido a la cara, rescata
+   piezas sueltas muy probables a menos de una distancia entre ojos
+   (adornos del pelo, borlas) y rellena huecos rodeados de personaje de hasta
+   el 5 % de la imagen; filtro guiado a resolución completa para ajustar el
    contorno). Si la imagen trae transparencia por dentro se usa su alfa; si
    el resultado no es creíble, una silueta de retrato estándar. `backPlate`
    reconstruye el fondo sin el personaje (push-pull) y `bodyField.warp`
