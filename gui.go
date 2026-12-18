@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -73,6 +74,7 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/api/computer", g.auth(g.computerAPI))
 	mux.HandleFunc("/app/api/", g.auth(g.api))
 	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))
+	mux.HandleFunc("/app/avatar-body/", g.auth(g.serveAvatarBody))
 	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
@@ -674,6 +676,26 @@ func (g *GUIServer) serveAvatar(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
+// serveAvatarBody sirve /app/avatar-body/<id>?s=256: el fondo sin el
+// personaje y su silueta, para que el avatar en vivo respire sin estirar el
+// fondo (avatar_mask.go).
+func (g *GUIServer) serveAvatarBody(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/app/avatar-body/")
+	S, _ := strconv.Atoi(r.URL.Query().Get("s"))
+	if S < 64 || S > 720 {
+		S = 256
+	}
+	b, err := AvatarBodyPNG(id, S)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(b)
 }
 
 // uploadAvatar recibe archivos (multipart) para importar un paquete o crear un

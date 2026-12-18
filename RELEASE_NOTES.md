@@ -1,5 +1,28 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.14.0.a (arreglo): **respira el personaje, no la imagen**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- La respiración ya no parece que estire la imagen: ahora se mueve **solo
+  el personaje** y el fondo se queda quieto detrás. Los hombros y el pecho
+  suben como un bloque al inspirar, la cabeza los acompaña algo menos y de
+  cintura para abajo no se mueve nada.
+- **Contornos precisos**: el personaje se separa del fondo siguiendo sus
+  bordes reales (pelo, moños, peinetas y flores, borlas que cuelgan de las
+  horquillas, hombros, mangas), sin IA y en el propio equipo. Se usa el color y la textura del fondo que se ve en los
+  bordes, se ajusta el contorno a los bordes de la imagen y se descartan
+  halos y reflejos finos pegados al personaje. Si la imagen ya trae fondo
+  transparente, se usa tal cual. Donde el personaje se aparta, se ve el
+  fondo reconstruido, sin huecos.
+- Lo mismo en el avatar en vivo que habla con voz.
+- Pulsa «Rehacer animaciones» en los avatares que ya tenías.
+- **Versiones**: Infinito **1.14.0.a** e Infinito Avatares **1.14.0.b**.
+- **Código fuente** de las dos apps:
+  `infinito-1.14.0.a-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.14.0.b-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.14.0: **el avatar también mueve el cuerpo**.
 
 En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
