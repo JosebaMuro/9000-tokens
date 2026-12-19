@@ -8,6 +8,10 @@ on:
       tag:
         description: "Etiqueta del release (p. ej. v1.0.0)"
         required: true
+      prueba:
+        description: "Solo compilar y probar, sin publicar (para ramas)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -189,6 +193,7 @@ jobs:
 
   release:
     needs: [build, apk, apk-test]
+    if: github.event.inputs.prueba != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
