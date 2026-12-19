@@ -77,6 +77,9 @@ type Avatar struct {
 	FaceChecked bool       `json:"face_checked,omitempty"`
 	// Model: el modelo 3D (GLB con textura) hecho desde la imagen (avatar_3d.go).
 	Model string `json:"model,omitempty"`
+	// Original: la imagen entera de la que salió (sin recortar a cuadrado),
+	// para que el modelo 3D tenga las proporciones de la figura completa.
+	Original string `json:"original,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -383,6 +386,9 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 		if man.Model != "" && byRel[man.Model].rel != "" {
 			a.Model = man.Model
 		}
+		if man.Original != "" && byRel[man.Original].rel != "" {
+			a.Original = man.Original
+		}
 		for _, cs := range man.Custom {
 			if validCustomID(cs.ID) && (cs.Clip == "" || byRel[cs.Clip].rel != "") {
 				a.Custom = append(a.Custom, cs)
@@ -506,6 +512,11 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 	}
 	if a.Model != "" {
 		if a.Model, err = put(a.Model, "modelo"); err != nil {
+			return nil, err
+		}
+	}
+	if a.Original != "" {
+		if a.Original, err = put(a.Original, "original"); err != nil {
 			return nil, err
 		}
 	}
@@ -731,7 +742,7 @@ func ExportAvatar(id string) (string, error) {
 		return err
 	}
 	seen := map[string]bool{}
-	files := []string{a.Still, a.Model}
+	files := []string{a.Still, a.Model, a.Original}
 	for _, s := range avatarStates {
 		files = append(files, a.States[s], a.Dark[s])
 	}

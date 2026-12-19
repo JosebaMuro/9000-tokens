@@ -159,7 +159,7 @@ func TestCreateExportImport(t *testing.T) {
 		if err != nil || len(l) != 1 {
 			t.Fatal(err)
 		}
-		if l[0].Name != a.Name || len(l[0].States) != len(a.States) || l[0].Still == "" || l[0].Model != model3DFile {
+		if l[0].Name != a.Name || len(l[0].States) != len(a.States) || l[0].Still == "" || l[0].Model != model3DFile || l[0].Original == "" {
 			t.Fatalf("reimportado distinto: %+v vs %+v", l[0], a)
 		}
 		if err := c.UseAvatar(l[0].ID, "bot"); err != nil {

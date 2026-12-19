@@ -22,6 +22,13 @@ editor», e Infinito Avatares):
   dentro del `.zip` exportado y se conserva al importar. En los avatares que
   ya tenías se crea la primera vez que pulsas el botón.
 - En la TUI: `/avatar 3d ID` (y `/avatar 3d ID rehacer`).
+- **Proporciones reales**: el modelo usa la imagen entera (no el cuadrado
+  de la cara, así no pierde piernas ni brazos), cada parte tiene el grosor
+  que le toca por su anchura (brazos, cuello y piernas casi redondos, el
+  torso la mitad de profundo que de ancho), la cabeza las medidas de una
+  cabeza humana (nariz, mandíbula y nuca incluidas) y el conjunto mide lo
+  que una persona de verdad (la cabeza, 23,5 cm), centrado y apoyado en el
+  suelo, para que en realidad aumentada salga a su tamaño.
 - **Versiones**: Infinito **1.15.0** e Infinito Avatares **1.15.0.a**.
 - **Código fuente** de las dos apps:
   `infinito-1.15.0-codigo-fuente.tar.gz`/`.zip` e

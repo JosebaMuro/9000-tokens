@@ -551,6 +551,7 @@ func (c *Core) CreateAvatarFromImage(ctx context.Context, img []byte, o AvatarCr
 		return nil, nil, err
 	}
 	o.say("Creando el modelo 3D (GLB)…")
+	saveOriginal(a, src)
 	if err := makeAvatarModel(a, src); err != nil {
 		notes = append(notes, "Modelo 3D: "+err.Error())
 	}
@@ -778,6 +779,7 @@ func SetAvatarStill(id, name string, data []byte) error {
 	a.Face, a.FaceChecked = nil, false // otra imagen: otra cara
 	ensureFace(a, nil, true)
 	_ = name
+	saveOriginal(a, im)
 	if a.Model != "" {
 		_ = makeAvatarModel(a, im) // la imagen nueva, el modelo nuevo
 	}

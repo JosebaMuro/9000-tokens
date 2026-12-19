@@ -40,20 +40,31 @@ const (
 )
 
 // BuildAvatarGLB crea el modelo 3D (GLB) de una imagen con su cara marcada
-// (face puede ser nil: se supone un retrato centrado).
+// (face puede ser nil: se supone un retrato centrado). Las marcas de la cara
+// van, como en todo el avatar, en fracciones del cuadrado de squareBase(src).
 func BuildAvatarGLB(src image.Image, face *FaceMarks, name string) ([]byte, error) {
 	if src == nil || src.Bounds().Dx() < 8 || src.Bounds().Dy() < 8 {
 		return nil, errors.New("la imagen es demasiado pequeña para el modelo 3D")
 	}
-	tex := squareBase(src, model3DTex)
+	// La imagen entera, centrada en un cuadrado (sin recortarla), para que no
+	// se pierdan las piernas de un cuerpo entero ni los lados de un apaisado.
+	tex, toPad := padSquare(src, model3DTex)
 	const M = 384 // resolución de la silueta y del relieve
-	small := squareBase(src, M)
+	small, _ := padSquare(src, M)
+	if face.valid() {
+		face = toPad(face)
+	} else if f := detectFace(small); f.valid() {
+		face = f
+	} else {
+		face = nil
+	}
 	mask := figureMask(small, face)
 	front, back := avatarDepth(mask, M, face)
 	m := buildReliefMesh(mask, front, back, M, model3DGrid)
 	if len(m.idx) == 0 {
 		return nil, errors.New("no encuentro el personaje en la imagen")
 	}
+	m.realScale(face)
 	colorJPG, err := jpegBytes(opaque(tex), 90)
 	if err != nil {
 		return nil, err
@@ -69,11 +80,60 @@ func BuildAvatarGLB(src image.Image, face *FaceMarks, name string) ([]byte, erro
 	return writeGLB(m, name, colorJPG, normPNG, backJPG)
 }
 
+// padSquare pone la imagen entera en el centro de un cuadrado size×size
+// (los márgenes repiten el borde, que el recorte toma por fondo) y devuelve
+// cómo pasar unas marcas de la cara del cuadrado de squareBase a este.
+func padSquare(src image.Image, size int) (*image.RGBA, func(*FaceMarks) *FaceMarks) {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	S := float64(max(w, h))
+	padX, padY := (S-float64(w))/2, (S-float64(h))/2
+	dst := image.NewRGBA(image.Rect(0, 0, size, size))
+	sc := S / float64(size)
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			dst.SetRGBA(x, y, bilinear(src, b.Min.X, b.Min.Y, w, h, (float64(x)+.5)*sc-.5-padX, (float64(y)+.5)*sc-.5-padY))
+		}
+	}
+	// El cuadrado de squareBase: el lado corto, centrado (en vertical, a 1/5).
+	side := float64(min(w, h))
+	x0, y0 := (float64(w)-side)/2, (float64(h)-side)/5
+	if h <= w {
+		y0 = 0
+	}
+	conv := func(f *FaceMarks) *FaceMarks {
+		g := *f
+		mp := func(fx, fy float64) (float64, float64) {
+			return (x0 + fx*side + padX) / S, (y0 + fy*side + padY) / S
+		}
+		g.LX, g.LY = mp(f.LX, f.LY)
+		g.RX, g.RY = mp(f.RX, f.RY)
+		g.MX, g.MY = mp(f.MX, f.MY)
+		return &g
+	}
+	return dst, conv
+}
+
 // ---------- Volumen ----------
 
+// Proporciones de una cabeza humana, en distancias entre pupilas (d): ancho
+// 2,5 d, alto de la barbilla a la coronilla 3,7 d, del plano de las orejas a
+// la punta de la nariz unos 1,9 d y a la nuca 1,6 d. Los ojos quedan a media
+// altura de la cabeza.
+const (
+	headHalfW    = 1.25
+	headHalfH    = 1.85
+	headFront    = 1.55 // hasta la mejilla y la frente (la nariz va aparte)
+	headBack     = 1.6
+	headCenterUp = .2   // el centro de la cabeza, por encima de la línea de los ojos
+	headMeters   = .235 // alto real de una cabeza adulta (barbilla a coronilla)
+)
+
 // avatarDepth: grosor (en fracciones del lado) de cada punto del personaje,
-// por delante y por detrás (la espalda, más plana y sin los rasgos de la
-// cara). 0 fuera de la silueta.
+// por delante y por detrás. Cada parte tiene la sección de un cuerpo: casi
+// redonda en lo estrecho (brazos, cuello, piernas, borlas) y más plana en lo
+// ancho (el torso es la mitad de profundo que de ancho); la cabeza, las
+// medidas de una cabeza humana; la cara, sus rasgos solo por delante.
 func avatarDepth(mask []float32, n int, f *FaceMarks) (front, back []float64) {
 	in := make([]bool, n*n)
 	for i, v := range mask {
@@ -81,22 +141,19 @@ func avatarDepth(mask []float32, n int, f *FaceMarks) (front, back []float64) {
 	}
 	dist := distanceInside(in, n)
 	// Suavizado: el esqueleto de la distancia hace crestas; un cuerpo es liso.
-	dist = boxMean(dist, n, max(2, n/64))
-	dist = boxMean(dist, n, max(2, n/64))
+	dist = boxMean(dist, n, max(2, n/96))
+	R := localRadius(dist, in, n)
+	R = boxMean(boxMean(R, n, max(2, n/48)), n, max(2, n/48))
 	hx, hy, d, _, _ := bodyGeom(f)
+	ey := hy - .55*d // sin cara: bodyGeom supone los ojos por encima de hy
+	if f.valid() {
+		ey = (f.LY + f.RY) / 2
+	}
 	valid := f.valid()
 	out := make([]float64, n*n)
 	bk := make([]float64, n*n)
 	fn := float64(n)
-	body := func(i int) float64 { return .3 * math.Sqrt(math.Max(0, dist[i]/fn)) }
-	// La cabeza sale por delante del cuerpo que la rodea (pelo, cuello,
-	// tocados), con la forma de una cabeza y no la de la silueta.
-	cx, cy := int(hx*fn), int(hy*fn)
-	zc := 0.0
-	if cx >= 0 && cy >= 0 && cx < n && cy < n && in[cy*n+cx] {
-		zc = body(cy*n + cx)
-	}
-	extra := math.Max(0, .4*zc+1.1*d-zc)
+	cy := ey - headCenterUp*d
 	for y := 0; y < n; y++ {
 		v := (float64(y) + .5) / fn
 		for x := 0; x < n; x++ {
@@ -105,22 +162,90 @@ func avatarDepth(mask []float32, n int, f *FaceMarks) (front, back []float64) {
 				continue
 			}
 			u := (float64(x) + .5) / fn
-			// Perfil redondeado: vertical en el borde, cada vez más plano dentro.
-			z := body(i)
-			// Cabeza: un óvalo que sobresale del cuerpo. Se suma con bordes
-			// suaves (si se tomara el mayor de los dos quedaría una arista).
-			e := 1 - sq((u-hx)/(1.2*d)) - sq((v-hy+.3*d)/(1.75*d))
+			r := math.Max(R[i], dist[i]) / fn
+			t := math.Min(dist[i]/fn, r)
+			// Sección elíptica: media anchura r, profundidad k·r.
+			sec := math.Sqrt(math.Max(0, t*(2*r-t)))
+			w := smoothstep(.7*d, 2*d, r) // 0 estrecho (redondo), 1 ancho (torso)
+			zf := (1 - .45*w) * sec
+			zb := (1 - .55*w) * sec
+			// Cabeza: un elipsoide con medidas humanas, unido sin aristas.
+			yy := (v - cy) / (headHalfH * d)
+			hw := headHalfW * d * (1 - .28*smoothstep(.15, 1, yy)) // la mandíbula se estrecha
+			e := 1 - sq((u-hx)/hw) - sq(yy)
 			if e > 0 {
-				z += extra * smoothstep(0, 1, e)
+				k := .3 * d
+				zf = smoothUnion(zf, headFront*d*math.Sqrt(e), k)
+				zb = smoothUnion(zb, headBack*d*math.Sqrt(e), k)
 			}
-			bk[i] = .55 * z
+			bk[i] = zb
 			if valid {
-				z += faceRelief(u, v, f)
+				zf += faceRelief(u, v, f)
 			}
-			out[i] = z
+			out[i] = zf
 		}
 	}
 	return out, bk
+}
+
+// smoothUnion: el mayor de a y b, con una transición suave de anchura k.
+func smoothUnion(a, b, k float64) float64 {
+	h := math.Max(0, math.Min(1, .5+.5*(b-a)/k))
+	return a*(1-h) + b*h + k*h*(1-h)*.5
+}
+
+// localRadius: la media anchura de la parte a la que pertenece cada punto
+// (el radio del mayor círculo dentro de la silueta que lo contiene). Se
+// calcula a menor resolución pintando, desde cada punto de la cresta de la
+// distancia, su círculo con su radio.
+func localRadius(dist []float64, in []bool, n int) []float64 {
+	const W = 128
+	f := float64(n) / W
+	dw := make([]float64, W*W)
+	for y := 0; y < W; y++ {
+		for x := 0; x < W; x++ {
+			dw[y*W+x] = bilinearF(dist, n, (float64(x)+.5)*f-.5, (float64(y)+.5)*f-.5) / f
+		}
+	}
+	rw := make([]float64, W*W)
+	for y := 0; y < W; y++ {
+		for x := 0; x < W; x++ {
+			r := dw[y*W+x]
+			if r < .5 {
+				continue
+			}
+			ridge := true
+			for dy := -1; dy <= 1 && ridge; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					xx, yy := x+dx, y+dy
+					if xx >= 0 && yy >= 0 && xx < W && yy < W && dw[yy*W+xx] > r+1e-9 {
+						ridge = false
+						break
+					}
+				}
+			}
+			if !ridge {
+				continue
+			}
+			ri := int(r) + 1
+			for yy := max(0, y-ri); yy <= min(W-1, y+ri); yy++ {
+				for xx := max(0, x-ri); xx <= min(W-1, x+ri); xx++ {
+					if float64((xx-x)*(xx-x)+(yy-y)*(yy-y)) <= r*r && rw[yy*W+xx] < r {
+						rw[yy*W+xx] = r
+					}
+				}
+			}
+		}
+	}
+	out := make([]float64, n*n)
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			if in[y*n+x] {
+				out[y*n+x] = bilinearF(rw, W, (float64(x)+.5)/f-.5, (float64(y)+.5)/f-.5) * f
+			}
+		}
+	}
+	return out
 }
 
 // faceRelief: nariz, cuencas de los ojos, labios, cejas y barbilla.
@@ -145,12 +270,12 @@ func faceRelief(u, v float64, f *FaceMarks) float64 {
 	t := along / l
 	if t > -.1 && t < .85 {
 		ridge := smoothstep(-.1, .7, t) * smoothstep(.85, .65, t)
-		z += .22 * d * ridge * math.Exp(-sq(across/(.13*d+.12*d*t)))
+		z += .38 * d * ridge * math.Exp(-sq(across/(.12*d+.12*d*t)))
 	}
 	z += .06 * d * g(.68*l, 0, .12*d, .22*d) // aletas de la nariz
 	// Cuencas de los ojos y cejas encima.
 	for _, s := range []float64{-.5, .5} {
-		z -= .07 * d * g(0, s*d, .17*d, .22*d)
+		z -= .14 * d * g(0, s*d, .17*d, .22*d)
 		z += .04 * d * g(-.28*d, s*d, .1*d, .28*d)
 	}
 	z += .05 * d * g(l, 0, .1*d, .3*d)       // labios
@@ -359,6 +484,35 @@ func buildReliefMesh(mask []float32, depth, backDepth []float64, n, G int) *reli
 		m.tan = append(m.tan, float32(tx/l), float32(ty/l), float32(tz/l), w)
 	}
 	return m
+}
+
+// realScale pasa el modelo a metros con el tamaño de una persona real (la
+// cabeza mide lo que una cabeza), centrado y apoyado en el suelo (y = 0),
+// para que en realidad aumentada salga a su tamaño. Sin cara, la figura
+// mide 1 m de alto.
+func (m *reliefMesh) realScale(f *FaceMarks) {
+	minX, maxX, minY, maxY := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for i := 0; i+2 < len(m.pos); i += 3 {
+		x, y := float64(m.pos[i]), float64(m.pos[i+1])
+		minX, maxX = math.Min(minX, x), math.Max(maxX, x)
+		minY, maxY = math.Min(minY, y), math.Max(maxY, y)
+	}
+	h := maxY - minY
+	if h <= 0 {
+		return
+	}
+	s := 1 / h
+	if f.valid() {
+		s = headMeters / (2 * headHalfH * f.iod())
+	}
+	// Ni una miniatura ni un gigante (una cara sola mide lo que una cara).
+	s = math.Max(.15/h, math.Min(2.2/h, s))
+	cx := (minX + maxX) / 2
+	for i := 0; i+2 < len(m.pos); i += 3 {
+		m.pos[i] = float32((float64(m.pos[i]) - cx) * s)
+		m.pos[i+1] = float32((float64(m.pos[i+1]) - minY) * s)
+		m.pos[i+2] = float32(float64(m.pos[i+2]) * s)
+	}
 }
 
 func vertexNormals(pos []float32, lists ...[]uint32) []float32 {
@@ -638,8 +792,15 @@ func writeGLB(m *reliefMesh, name string, colorJPG, normPNG, backJPG []byte) ([]
 
 // ---------- En el paquete del avatar ----------
 
-// makeAvatarModel crea (o rehace) modelo.glb dentro del paquete del avatar.
+// makeAvatarModel crea (o rehace) modelo.glb dentro del paquete del avatar
+// desde src (la imagen entera; nil = la guardada en el paquete).
 func makeAvatarModel(a *Avatar, src image.Image) error {
+	if src == nil {
+		var err error
+		if src, err = modelSource(a); err != nil {
+			return err
+		}
+	}
 	ensureFace(a, src, false)
 	b, err := BuildAvatarGLB(src, a.Face, a.Name)
 	if err != nil {
@@ -650,6 +811,62 @@ func makeAvatarModel(a *Avatar, src image.Image) error {
 	}
 	a.Model = model3DFile
 	return nil
+}
+
+// saveOriginal guarda la imagen entera (como mucho 1600 px de lado) en el
+// paquete: la imagen fija va recortada a cuadrado y el modelo 3D necesita la
+// figura completa (un cuerpo entero no cabe en el cuadrado de la cara).
+func saveOriginal(a *Avatar, src image.Image) {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 8 || h < 8 {
+		return
+	}
+	sc := math.Min(1, 1600/float64(max(w, h)))
+	W, H := max(1, int(float64(w)*sc+.5)), max(1, int(float64(h)*sc+.5))
+	img := image.NewRGBA(image.Rect(0, 0, W, H))
+	solid := true
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			c := bilinear(src, b.Min.X, b.Min.Y, w, h, (float64(x)+.5)/sc-.5, (float64(y)+.5)/sc-.5)
+			img.SetRGBA(x, y, c)
+			solid = solid && c.A == 255
+		}
+	}
+	name, data := "original.png", []byte(nil)
+	var err error
+	if solid {
+		name = "original.jpg"
+		data, err = jpegBytes(img, 92)
+	} else {
+		data, err = pngBytes(img)
+	}
+	if err != nil {
+		return
+	}
+	if a.Original != "" && a.Original != name {
+		if p, err := AvatarFile(a.ID, a.Original); err == nil {
+			_ = os.Remove(p)
+		}
+	}
+	if os.WriteFile(filepath.Join(avatarsDir(), a.ID, name), data, 0o644) == nil {
+		a.Original = name
+	}
+}
+
+// modelSource: la imagen entera del avatar o, en los que no la tienen
+// (creados antes de la 1.15.0 o importados), la imagen fija.
+func modelSource(a *Avatar) (image.Image, error) {
+	if a.Original != "" {
+		if p, err := AvatarFile(a.ID, a.Original); err == nil {
+			if b, err := os.ReadFile(p); err == nil {
+				if im, err := decodeImage(b); err == nil {
+					return im, nil
+				}
+			}
+		}
+	}
+	return stillImage(a)
 }
 
 // AvatarModel3D asegura el modelo 3D de un avatar (lo hace desde la imagen
@@ -665,11 +882,7 @@ func AvatarModel3D(id string, rebuild, save bool) (string, error) {
 		p = filepath.Join(avatarsDir(), a.ID, filepath.FromSlash(a.Model))
 	}
 	if _, err := os.Stat(p); rebuild || a.Model == "" || err != nil {
-		src, err := stillImage(a)
-		if err != nil {
-			return "", err
-		}
-		if err := makeAvatarModel(a, src); err != nil {
+		if err := makeAvatarModel(a, nil); err != nil {
 			return "", err
 		}
 		if err := a.save(); err != nil {

@@ -180,6 +180,12 @@ modelos 3D), en el propio equipo y sin IA.
   importa como modelo del avatar.
 - **TUI** (app principal): `/avatar 3d ID` guarda el `.glb` en la carpeta
   de archivos; `/avatar 3d ID rehacer` lo vuelve a crear.
+- **Proporciones y tamaño**: usa la imagen entera, no solo el cuadrado de
+  la cara (un cuerpo entero sale con piernas). Brazos, cuello y piernas son
+  casi redondos, el torso más plano y la cabeza tiene medidas humanas. El
+  modelo mide lo que una persona real (la cabeza, unos 23 cm) y está de pie
+  sobre el suelo: en realidad aumentada (Android, Windows) sale a tamaño
+  real.
 - **Límites**: sale de una sola imagen, así que los lados y la espalda se
   deducen (no se ven en la foto). Funciona mejor con retratos y personajes
   de frente.

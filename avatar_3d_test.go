@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"os"
 	"testing"
 )
@@ -38,6 +39,7 @@ func TestAvatarGLB(t *testing.T) {
 		Accessors []struct {
 			BufferView, ComponentType, Count int
 			Type                             string
+			Min, Max                         []float64
 		}
 		BufferViews []struct{ ByteOffset, ByteLength int }
 		Buffers     []struct{ ByteLength int }
@@ -97,6 +99,16 @@ func TestAvatarGLB(t *testing.T) {
 		if n != 2 {
 			t.Fatalf("el modelo no está cerrado: arista %v en %d triángulos", e, n)
 		}
+	}
+	// Proporciones reales: una cabeza (con algo de cuello) a tamaño de
+	// persona, apoyada en el suelo, centrada y tan profunda como una cabeza.
+	mn, mx := doc.Accessors[0].Min, doc.Accessors[0].Max
+	w, h, dp := mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]
+	if math.Abs(mn[1]) > 1e-4 || math.Abs(mx[0]+mn[0]) > 1e-3 {
+		t.Fatalf("no está apoyado en el suelo ni centrado: min %v max %v", mn, mx)
+	}
+	if h < .2 || h > .4 || w < .12 || w > .25 || dp < .15 || dp > .3 {
+		t.Fatalf("medidas de una cabeza fuera de lo humano: %.3f×%.3f×%.3f m", w, h, dp)
 	}
 	if len(doc.Images) != 3 || doc.Images[0].MimeType != "image/jpeg" || len(doc.Materials) != 2 {
 		t.Fatal("faltan las texturas o los materiales")
