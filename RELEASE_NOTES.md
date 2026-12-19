@@ -1,5 +1,32 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.15.0: **el avatar también en 3D (GLB con textura realista)**.
+
+En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el
+editor», e Infinito Avatares):
+
+- Al crear un avatar desde una imagen se crea también su **modelo 3D en
+  formato GLB** (glTF 2.0, el estándar), en el propio equipo y sin IA.
+- **Textura realista**: por delante lleva la propia foto como textura y un
+  mapa de relieve sacado de sus detalles (pelo, telas, arrugas), así que la
+  luz los marca. El personaje se recorta con los mismos contornos precisos
+  de las animaciones y tiene volumen: cuerpo redondeado, cabeza que sale
+  hacia delante y, con los ojos y la boca detectados, nariz, cuencas, labios
+  y barbilla. Por detrás, los colores del personaje y el pelo en la cabeza.
+  Es un sólido cerrado y pasa el validador oficial de glTF de Khronos.
+- Botón **«Modelo 3D (.glb)»** en el editor: un visor que gira solo (y con
+  el dedo o el ratón), con **Descargar .glb** (en Android, a
+  Descargas/Infinito) y **Rehacer**. Se abre en Blender, el Visor 3D de
+  Windows, Android, Unity, Godot o webs con three.js.
+- Se rehace solo al cambiar la imagen o marcar los ojos y la boca a mano; va
+  dentro del `.zip` exportado y se conserva al importar. En los avatares que
+  ya tenías se crea la primera vez que pulsas el botón.
+- En la TUI: `/avatar 3d ID` (y `/avatar 3d ID rehacer`).
+- **Versiones**: Infinito **1.15.0** e Infinito Avatares **1.15.0.a**.
+- **Código fuente** de las dos apps:
+  `infinito-1.15.0-codigo-fuente.tar.gz`/`.zip` e
+  `infinito-avatares-1.15.0.a-codigo-fuente.tar.gz`/`.zip`.
+
 Novedades de la 1.14.0.a (arreglo): **respira el personaje, no la imagen**.
 
 En las dos apps (Infinito, desde Ajustes → Avatares animados → «Abrir el

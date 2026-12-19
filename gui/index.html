@@ -314,6 +314,7 @@ body.editor .noeditor{display:none!important}
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
  <symbol id="i-link" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></symbol>
  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+ <symbol id="i-cube" viewBox="0 0 24 24"><path d="M18.25 7.6l-5.5-3.18c-.46-.27-1.04-.27-1.5 0L5.75 7.6c-.46.27-.75.76-.75 1.3v6.35c0 .54.29 1.03.75 1.3l5.5 3.18c.46.27 1.04.27 1.5 0l5.5-3.18c.46-.27.75-.76.75-1.3V8.9c0-.54-.29-1.03-.75-1.3zM7 14.96v-4.62l4 2.32v4.61l-4-2.31zm5-4.03L8 8.61l4-2.31 4 2.31-4 2.32zm1 6.34v-4.61l4-2.32v4.62l-4 2.31zM7 2H3.5C2.67 2 2 2.67 2 3.5V7h2V4h3V2zm10 0h3.5c.83 0 1.5.67 1.5 1.5V7h-2V4h-3V2zM7 22H3.5c-.83 0-1.5-.67-1.5-1.5V17h2v3h3v2zm10 0h3.5c.83 0 1.5-.67 1.5-1.5V17h-2v3h-3v2z"/></symbol>
  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
  <symbol id="i-new" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
  <symbol id="i-pc" viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></symbol>
@@ -488,7 +489,7 @@ body.editor .noeditor{display:none!important}
      <div class="field"><label for="sVoiceName">Voz</label><select id="sVoiceName"></select></div>
      <div class="row"><button class="btn tonal" id="sVoiceTry"><svg class="i"><use href="#i-voice"/></svg>Probar la voz</button></div>
      <div class="row" style="margin-top:8px"><button class="btn text" data-go="avatars"><svg class="i"><use href="#i-edit"/></svg>Abrir el editor de avatares</button></div>
-     <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov" style="display:none">
+     <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov,.glb" style="display:none">
      <input type="file" id="avImg" accept="image/*,.webp" style="display:none">
      <input type="file" id="avClipFile" accept="video/*,image/*,.mp4,.webm,.gif,.webp,.mov" style="display:none">
      <input type="file" id="avStillFile" accept="image/*,.webp" style="display:none">
@@ -1250,14 +1251,82 @@ document.addEventListener('click',async e=>{
   if(u){const who=u.dataset.avuse, cur=who==='bot'?AV.bot:AV.user, id=cur===u.dataset.id?'':u.dataset.id;
     try{avApply(await api('avatar',{what:'use',id,who}));snack(id?(who==='bot'?'Ahora la IA usa este avatar':'Ahora es tu avatar'):'Avatar quitado');if(id&&who==='bot'){AV.woke=false;AV.cur=''}}catch(err){fail(err)}return}
   const x=e.target.closest('[data-avexp]');
-  if(x){try{const r=await api('avatar',{what:'export',id:x.dataset.avexp});avApply(r);
-      if(AND&&AND.saveFile){AND.saveFile(r.exported);snack('Guardando '+r.exported+' en Descargas…')}
-      else{const l=document.createElement('a');l.href=fileURL(r.exported,1);l.download=r.exported;document.body.appendChild(l);l.click();l.remove();snack('Exportado: '+r.exported+' (también en Archivos)')}
-    }catch(err){fail(err)}return}
+  if(x){try{const r=await api('avatar',{what:'export',id:x.dataset.avexp});avApply(r);avDownload(r.exported)}catch(err){fail(err)}return}
   const d=e.target.closest('[data-avdel]');
   if(d){if(!d.classList.contains('sure')){d.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>d.classList.remove('sure'),4000);return}
     try{avApply(await api('avatar',{what:'delete',id:d.dataset.avdel}));snack('Avatar borrado')}catch(err){fail(err)}}
 });
+function avDownload(n){
+  if(AND&&AND.saveFile){AND.saveFile(n);snack('Guardando '+n+' en Descargas…')}
+  else{const l=document.createElement('a');l.href=fileURL(n,1);l.download=n;document.body.appendChild(l);l.click();l.remove();snack('Exportado: '+n+' (también en Archivos)')}
+}
+/* ---------- Modelo 3D (GLB) ---------- */
+// El generador (avatar_3d.go) hace el GLB en local; aquí solo se mira, con
+// un visor WebGL mínimo (sin librerías: la app funciona sin internet).
+async function model3D(id,kind){
+  const a=avById(id);if(!a)return;
+  if(!a.model||kind==='rebuild'){
+    avBusy(true);avNote(kind?'Rehaciendo el modelo 3D…':'Creando el modelo 3D…');
+    try{avApply(await api('avatar',{what:'model3d',id,kind:kind||''}));avNote('')}catch(err){avNote('');fail(err);return}finally{avBusy(false)}
+  }
+  const b=avById(id);if(!b||!b.model)return;
+  dialog('Modelo 3D · '+b.name,`<canvas id="m3d" style="width:100%;aspect-ratio:1;border-radius:16px;background:radial-gradient(#4a4560,#1d1b22);touch-action:none;cursor:grab"></canvas>
+    <p style="margin:8px 0 0">Arrastra para girarlo. Es un archivo GLB estándar con la foto como textura y relieve fino: se abre en Blender, el Visor 3D de Windows, Android, Unity, Godot o en una web con three.js.</p>`,
+    [[icon('i-refresh')+'Rehacer','text',()=>model3D(id,'rebuild')],
+     [icon('i-download')+'Descargar .glb','text',async()=>{try{const r=await api('avatar',{what:'model3d',id,kind:'save'});avApply(r);avDownload(r.exported)}catch(err){fail(err)}}],
+     ['Cerrar','filled']]);
+  try{await glbViewer($('#m3d'),avURL(b,b.model))}catch(err){const c=$('#m3d');if(c)c.outerHTML='<p>No puedo mostrar el modelo aquí ('+esc(err.message||String(err))+'), pero puedes descargarlo.</p>'}
+}
+async function glbViewer(cv,url){
+  const buf=await (await fetch(url)).arrayBuffer(), dv=new DataView(buf);
+  if(dv.getUint32(0,true)!==0x46546C67)throw new Error('no es un GLB');
+  const jl=dv.getUint32(12,true), J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))), B=20+jl+8;
+  const view=i=>{const v=J.bufferViews[i];return [B+(v.byteOffset||0),v.byteLength]};
+  const acc=i=>{const a=J.accessors[i],[o]=view(a.bufferView),n=a.count*({SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type]);
+    return a.componentType===5125?new Uint32Array(buf,o,n):a.componentType===5123?new Uint16Array(buf,o,n):new Float32Array(buf,o,n)};
+  const gl=cv.getContext('webgl',{antialias:true});if(!gl)throw new Error('sin WebGL');
+  if(!gl.getExtension('OES_element_index_uint'))throw new Error('WebGL sin índices de 32 bits');
+  const dpr=Math.min(2,devicePixelRatio||1);cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;
+  const sh=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);return x};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec3 p,n;attribute vec2 t;uniform mat4 M,P;varying vec3 vn;varying vec2 vt;void main(){vn=mat3(M)*n;vt=t;gl_Position=P*M*vec4(p,1.);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 vn;varying vec2 vt;uniform sampler2D s;void main(){vec3 c=texture2D(s,vt).rgb;vec3 N=normalize(vn);float d=max(dot(N,normalize(vec3(.5,.7,1.))),0.);float r=max(dot(N,normalize(vec3(-.8,.2,-.6))),0.);gl_FragColor=vec4(c*(.42+.7*d+.25*r),1.);}'));
+  gl.linkProgram(pr);gl.useProgram(pr);
+  const prim=J.meshes[0].primitives[0].attributes;
+  [['p',prim.POSITION,3],['n',prim.NORMAL,3],['t',prim.TEXCOORD_0,2]].forEach(([nm,ai,k])=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,acc(ai),gl.STATIC_DRAW);
+    const l=gl.getAttribLocation(pr,nm);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,k,gl.FLOAT,false,0,0)});
+  const pos=J.accessors[prim.POSITION], mn=pos.min, mx=pos.max, cy=(mn[1]+mx[1])/2, sz=Math.max(mx[0]-mn[0],mx[1]-mn[1]);
+  const draws=[];
+  for(const p of J.meshes[0].primitives){
+    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);const ix=acc(p.indices);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
+    const ti=J.materials[p.material].pbrMetallicRoughness.baseColorTexture.index, im=J.images[J.textures[ti].source], [o,l]=view(im.bufferView);
+    const bmp=await createImageBitmap(new Blob([new Uint8Array(buf,o,l)],{type:im.mimeType}));
+    const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    draws.push([ib,ix.length,tx]);
+  }
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
+  const uM=gl.getUniformLocation(pr,'M'), uP=gl.getUniformLocation(pr,'P');
+  const f=1/Math.tan(.35), near=.05, far=10;
+  gl.uniformMatrix4fv(uP,false,[f,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0]);
+  let yaw=-.35,pitch=.08,drag=null,last=performance.now();
+  cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'};
+  cv.onpointermove=e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*.01;pitch=Math.max(-1.2,Math.min(1.2,drag[3]+(e.clientY-drag[1])*.01))};
+  cv.onpointerup=cv.onpointercancel=()=>{drag=null;cv.style.cursor='grab'};
+  const frame=t=>{
+    if(!document.body.contains(cv))return; // el diálogo se cerró
+    if(!drag)yaw+=(t-last)*.00025;last=t;
+    const cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),k=1/sz,d=2.2;
+    // M = traslación(0,0,-d) · rotX(pitch) · rotY(yaw) · escala(k) · centrado
+    const M=[k*cyw, k*syw*sp, -k*syw*cp,0, 0,k*cp,k*sp,0, k*syw,-k*cyw*sp,k*cyw*cp,0, 0,0,0,1];
+    M[13]=-cy*k*cp;M[14]=-cy*k*sp-d;
+    gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uM,false,M);
+    for(const [ib,n,tx] of draws){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindTexture(gl.TEXTURE_2D,tx);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0)}
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
 function avNote(t){$('#avNote').textContent=t;$('#edNote').textContent=t}
 function avBusy(b){['#avCreate','#avImport','#edCreate','#edImport','#edImport2'].forEach(k=>{const e=$(k);if(e)e.disabled=b});$$('#edPanel button').forEach(e=>e.disabled=b)}
 async function avUpload(fd,busyMsg){
@@ -1333,6 +1402,7 @@ function renderEditor(){
       <button class="btn tonal" data-ed="redo">${icon('i-refresh')}Rehacer animaciones</button>
       <button class="btn tonal" data-ed="redoai">${icon('i-refresh')}Rehacer con poses de IA</button>
       <button class="btn tonal" data-ed="export">${icon('i-download')}Exportar (.zip Muse)</button>
+      <button class="btn tonal" data-ed="model3d">${icon('i-cube')}Modelo 3D (.glb)</button>
       <button class="btn tonal" data-ed="face">${icon('i-eye')}Ojos y boca</button>
       <button class="btn tonal" data-ed="talk">${icon('i-voice')}Probar la voz</button>
       <button class="btn text noeditor" data-ed="usebot">${icon('i-chat')}${a.id===AV.bot?'Quitar de la IA':'Usar para la IA'}</button>
@@ -1563,6 +1633,7 @@ document.addEventListener('click',async e=>{
     case 'usebot':{const x=document.createElement('button');x.dataset.avuse='bot';x.dataset.id=a.id;document.body.appendChild(x);x.click();x.remove();break}
     case 'rename':avRename(a.id);break;
     case 'face':faceDlg(a.id);break;
+    case 'model3d':model3D(a.id,'');break;
     case 'talk':avSpeak('Hola, soy '+a.name+'. Así parpadeo y muevo los labios cuando hablo contigo.',a,true,[$('#edBig')]);break;
     case 'delete':if(!b.classList.contains('sure')){b.classList.add('sure');snack('Pulsa otra vez para borrar el avatar');setTimeout(()=>b.classList.remove('sure'),4000);break}
       try{avApply(await api('avatar',{what:'delete',id:a.id}));snack('Avatar borrado')}catch(err){fail(err)}break;

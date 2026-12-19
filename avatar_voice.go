@@ -141,5 +141,10 @@ func SetAvatarFace(id string, f *FaceMarks) error {
 		return errors.New("los puntos no parecen una cara: marca el ojo izquierdo, el derecho y la boca")
 	}
 	a.Face, a.FaceChecked = f, true
+	if a.Model != "" {
+		if src, err := stillImage(a); err == nil {
+			_ = makeAvatarModel(a, src) // la cara cambia el relieve del modelo
+		}
+	}
 	return a.save()
 }

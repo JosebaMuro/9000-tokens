@@ -128,6 +128,7 @@ Comandos de la TUI:
 /avatar usar ID [ia|yo]
 /avatar quitar [ia|yo]
 /avatar exportar ID               .zip en la carpeta de archivos
+/avatar 3d ID [rehacer]           modelo 3D .glb con textura en la carpeta de archivos
 /avatar borrar ID
 /avatar grande                    ver el clip en la barra
 ```

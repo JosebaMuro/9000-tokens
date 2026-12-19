@@ -120,7 +120,7 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
 | Ruta | Uso |
 | --- | --- |
 | `GET /app/api/avatars` | Lista, `bot`, `user`, `ffmpeg`, estados y respaldos |
-| `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro), `face` (`face` = `{lx,ly,rx,ry,mx,my}` en fracciones del cuadrado, o vacío para detectar), `voice` (`on`, `name`) |
+| `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `model3d` (`kind` vacío = crearlo si falta, `rebuild` = rehacerlo, `save` = copia en Archivos → `exported`), `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro), `face` (`face` = `{lx,ly,rx,ry,mx,my}` en fracciones del cuadrado, o vacío para detectar), `voice` (`on`, `name`) |
 | `POST /app/api/speak` | `{text}` → audio de FreeLLMAPI (`/v1/audio/speech`, `voice` de la configuración); limpia Markdown, código y enlaces y corta a ~1200 caracteres |
 | `POST /app/upload/avatar` (multipart) | `mode`: `import`, `create` (`name`, `format`, `ai`, `style`, `use`), `clip` (`id`, `state`, `dark`), `still` (`id`) |
 | `GET /app/avatars/<id>/<archivo>` | Archivos del avatar (CSP `sandbox`, `nosniff`) |
@@ -235,3 +235,39 @@ IA). Su nombre de estado es `x-<id>`; `Avatar.Clip("x-<id>")` lo resuelve.
   vacío = la del proveedor).
 - Pruebas: `avatar_face_test.go` (detección sobre `testdata/cara.jpg`,
   parpadeo y boca cambian la imagen, expresiones, limpieza del texto).
+
+## Modelo 3D GLB (1.15.0)
+
+`avatar_3d.go`, `BuildAvatarGLB(imagen, cara, nombre)`: en local, sin IA
+(FreeLLMAPI no crea modelos 3D) y sin dependencias (escritor GLB propio).
+
+1. **Silueta**: `figureMask` (avatar_mask.go) sobre la imagen cuadrada a
+   384 px.
+2. **Volumen**: distancia de cada punto al borde (chaflán 3-4, suavizada) →
+   perfil redondeado `0,3·√d`; la cabeza (óvalo de `bodyGeom`) se suma con
+   borde C¹ para que sobresalga sin aristas; `faceRelief` añade nariz,
+   cuencas, cejas, labios y barbilla siguiendo el eje ojos→boca. La espalda
+   es `0,55×` el volumen sin los rasgos de la cara.
+3. **Malla**: rejilla 192×192; entran los triángulos con sus tres vértices
+   dentro; los vértices del contorno se mueven a la isolínea 0,5 de la
+   silueta; delante + detrás + una banda que une las aristas del contorno
+   (sólido cerrado: cada arista en dos triángulos). Normales por vértice y
+   tangentes (u → +X; `w = −1` en la espalda).
+4. **Texturas**: color = la imagen a 1024 px (JPEG 90); `normalTexture` =
+   detalle de la luminancia (pasa-altos) en 512 px (PNG); espalda = colores
+   del personaje muy suavizados con el color del pelo en la cabeza (512 px).
+5. **GLB**: glTF 2.0, Y arriba, el personaje mira a +Z, 1 m de ancho; dos
+   primitivas (material «Foto» con `baseColorTexture` + `normalTexture`, y
+   «Espalda»), vistas alineadas a 4 bytes, `min`/`max` en POSITION. Pasa el
+   validador oficial de Khronos sin errores ni avisos. ~2–3 MB.
+
+En el paquete: `modelo.glb` y `model` en avatar.json. Se crea al crear el
+avatar, se rehace al cambiar la imagen o marcar la cara a mano, va en el
+`.zip` exportado y se conserva al importar (un `.glb` suelto también).
+`AvatarModel3D(id, rebuild, save)` lo usan la GUI (`what: "model3d"`) y la
+TUI (`/avatar 3d ID [rehacer]`). Visor de la GUI (`glbViewer`): WebGL 1 sin
+librerías (la app funciona sin internet), lee nuestro GLB, gira solo y con
+el dedo. En Android `mimeOf` da `model/gltf-binary` al guardarlo.
+
+Prueba: `TestAvatarGLB` (cabecera y trozos, vistas dentro del búfer,
+índices válidos, sólido cerrado, texturas y materiales).

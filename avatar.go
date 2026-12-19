@@ -22,7 +22,7 @@ import (
 // avatares, avatarVersion pasa a ser «versión de Infinito + letra»
 // (1.9.0 → 1.9.0.a; en la 1.10.0, si se toca: 1.10.0.a, y otra vez: 1.10.0.b).
 // Si no cambia, se deja igual y el release lleva una copia de la misma app.
-var avatarVersion = "1.14.0.b"
+var avatarVersion = "1.15.0.a"
 
 // Avatares animados al estilo de Meta Muse.
 //
@@ -75,6 +75,8 @@ type Avatar struct {
 	// Face: ojos y boca (avatar_face.go) para parpadear y mover los labios.
 	Face        *FaceMarks `json:"face,omitempty"`
 	FaceChecked bool       `json:"face_checked,omitempty"`
+	// Model: el modelo 3D (GLB con textura) hecho desde la imagen (avatar_3d.go).
+	Model string `json:"model,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -293,7 +295,7 @@ func importPack(files []packFile, name string) ([]*Avatar, error) {
 			continue
 		}
 		ext := strings.ToLower(path.Ext(base))
-		if !imageExts[ext] && !clipExts[ext] && base != "avatar.json" {
+		if !imageExts[ext] && !clipExts[ext] && ext != ".glb" && base != "avatar.json" {
 			continue
 		}
 		k := groupKey(f.rel)
@@ -378,6 +380,9 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 		if man.Face.valid() {
 			a.Face = man.Face
 		}
+		if man.Model != "" && byRel[man.Model].rel != "" {
+			a.Model = man.Model
+		}
 		for _, cs := range man.Custom {
 			if validCustomID(cs.ID) && (cs.Clip == "" || byRel[cs.Clip].rel != "") {
 				a.Custom = append(a.Custom, cs)
@@ -390,6 +395,12 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 				continue
 			}
 			ext := strings.ToLower(path.Ext(r))
+			if ext == ".glb" {
+				if a.Model == "" || len(r) < len(a.Model) {
+					a.Model = r
+				}
+				continue
+			}
 			states, dark := statesFromName(r)
 			inClips := strings.Contains(r, "/") // en animations/, states/…
 			isImage := imageExts[ext] && ext != ".gif"
@@ -491,6 +502,11 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 			if m.m[s], err = put(src, "animations/"+strings.ReplaceAll(s, "_", "-")+m.suff); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if a.Model != "" {
+		if a.Model, err = put(a.Model, "modelo"); err != nil {
+			return nil, err
 		}
 	}
 	if len(a.Custom) > 0 {
@@ -715,7 +731,7 @@ func ExportAvatar(id string) (string, error) {
 		return err
 	}
 	seen := map[string]bool{}
-	files := []string{a.Still}
+	files := []string{a.Still, a.Model}
 	for _, s := range avatarStates {
 		files = append(files, a.States[s], a.Dark[s])
 	}
@@ -786,6 +802,8 @@ func avatarContentType(name string) string {
 		return "image/jpeg"
 	case ".json":
 		return "application/json"
+	case ".glb":
+		return "model/gltf-binary"
 	}
 	return http.DetectContentType(nil)
 }
