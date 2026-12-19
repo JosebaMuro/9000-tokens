@@ -72,6 +72,9 @@ class InfinitoService : Service(), TerminalSessionClient {
 
     private var switching: (() -> Unit)? = null
 
+    /** Micrófono y altavoz para la voz local de Infinito (1.16.0). */
+    val voice: VoiceBridge by lazy { VoiceBridge(this, File(filesDir, "voz-pedido")) }
+
     /** Carpeta donde Infinito guarda respuestas, código, imágenes, vídeo y voz. */
     fun filesFolder(): File =
         (getExternalFilesDir("archivos") ?: File(filesDir, "archivos")).apply { mkdirs() }
@@ -117,6 +120,7 @@ class InfinitoService : Service(), TerminalSessionClient {
             "INFINITO_ANDROID_APP=1",
             "INFINITO_OPEN_FILE=${openFile.absolutePath}",
             "INFINITO_CRASH_FILE=${File(filesDir, "crash.txt").absolutePath}",
+            "INFINITO_VOZ_FILE=${voice.file.absolutePath}",
         ) + (if (BuildConfig.AVATAR_EDITOR) listOf(
             // App de avatares: su propio FreeLLMAPI y su GUI en otros puertos.
             "INFINITO_GUI_PORT=${BuildConfig.GUI_PORT}",
@@ -124,6 +128,7 @@ class InfinitoService : Service(), TerminalSessionClient {
         ) else emptyList())
         val envArr = env.toTypedArray()
         watchOpenUrl(openFile)
+        voice.start()
         val args = when {
             want == "gui" && BuildConfig.AVATAR_EDITOR -> arrayOf("infinito", "avatares", "--no-open")
             want == "gui" -> arrayOf("infinito", "gui", "--no-open")
@@ -232,6 +237,7 @@ class InfinitoService : Service(), TerminalSessionClient {
         session?.let { s -> main.postDelayed({ s.finishIfRunning() }, 3000) }
         session = null
         urlObserver?.stopWatching()
+        voice.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         stopForeground(true)

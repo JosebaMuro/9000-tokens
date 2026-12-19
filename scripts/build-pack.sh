@@ -96,6 +96,15 @@ if [ "$TARGET" = termux-arm64 ]; then
   GIT_VER="termux-$(grep '^git ' "$PACK/runtime/termux/PACKAGES.txt" | cut -d' ' -f2)"
 fi
 
+# Voz local (1.16.0): Whisper para escuchar y Piper para hablar, sin internet.
+VOZ_VER=""
+if [ "${VOZ:-1}" != 0 ]; then
+  echo "== Voz local"
+  VOZ_WORK="$WORK/voz-build" bash "$ROOT/scripts/build-voz.sh" "$TARGET" "$PACK/runtime/voz"
+  rm -rf "$WORK/voz-build"
+  VOZ_VER="whisper-base-q5_1+piper-es_ES-davefx"
+fi
+
 echo "== FreeLLMAPI"
 git clone --depth 1 ${FREELLMAPI_REF:+--branch "$FREELLMAPI_REF"} https://github.com/tashfeenahmed/freellmapi "$WORK/freellmapi"
 ( cd "$WORK/freellmapi"
@@ -113,7 +122,7 @@ FL_VER=$(node -p "require('$WORK/freellmapi/server/package.json').version")
 mv "$WORK/freellmapi" "$PACK/apps/freellmapi"
 
 cat > "$PACK/pack.json" <<JSON
-{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER"}}
+{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER","voz":"$VOZ_VER"}}
 JSON
 cat "$PACK/pack.json"
 

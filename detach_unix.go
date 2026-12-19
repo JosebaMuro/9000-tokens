@@ -78,3 +78,13 @@ func pidIsNode(pid int) bool {
 	first := strings.SplitN(string(b), "\x00", 2)[0]
 	return strings.Contains(first, "node")
 }
+
+func hideConsole(cmd *exec.Cmd) {}
+
+// interrupt pide a un programa que termine como con Ctrl+C (las grabadoras
+// cierran bien el WAV con SIGINT).
+func interrupt(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = cmd.Process.Signal(syscall.SIGINT)
+	}
+}

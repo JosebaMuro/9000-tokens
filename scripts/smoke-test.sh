@@ -20,6 +20,15 @@ if [ -e "$INFINITO_DATA/runtime/git/cmd/git.exe" ]; then
   "$INFINITO_DATA/runtime/git/cmd/git.exe" --version || { echo "FALLO: MinGit"; exit 1; }
 fi
 "$BIN" git version
+# Voz local (1.16.0): Piper dice una frase con tildes y eñes y Whisper la
+# entiende, todo en el equipo y sin FreeLLMAPI.
+"$BIN" voz
+VOZWAV="${RUNNER_TEMP:-/tmp}/voz-prueba.wav"
+"$BIN" voz decir "Mañana iremos al pequeño café de la estación" -o "$VOZWAV" || { echo "FALLO: voz local (hablar)"; exit 1; }
+OIDO=$("$BIN" voz escuchar "$VOZWAV") || { echo "FALLO: voz local (escuchar)"; exit 1; }
+echo "Whisper ha entendido: $OIDO"
+echo "$OIDO" | grep -qi "mañana" && echo "$OIDO" | grep -qi "pequeño" && echo "$OIDO" | grep -qi "estación" \
+  || { echo "FALLO: la voz local no entiende bien las tildes o las eñes"; exit 1; }
 "$BIN" gui --no-open > "${RUNNER_TEMP:-/tmp}/gui.log" 2>&1 &
 PID=$!
 ok=0

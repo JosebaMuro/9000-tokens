@@ -27,6 +27,8 @@ import com.termux.view.TerminalViewClient
 
 class MainActivity : Activity(), ServiceConnection, TerminalViewClient, TerminalSessionClient {
 
+    companion object { private const val REQ_MIC = 52 }
+
     private lateinit var terminal: TerminalView
     private var service: InfinitoService? = null
     private var ctrlOn = false
@@ -63,6 +65,7 @@ class MainActivity : Activity(), ServiceConnection, TerminalViewClient, Terminal
 
     override fun onDestroy() {
         service?.ui = null
+        service?.voice?.askMic = null
         runCatching { unbindService(this) }
         super.onDestroy()
     }
@@ -71,6 +74,7 @@ class MainActivity : Activity(), ServiceConnection, TerminalViewClient, Terminal
         val s = (binder as InfinitoService.LocalBinder).service
         service = s
         s.ui = this
+        s.voice.askMic = { done -> askMic(done) }
         s.requestSession("tui") { session ->
             terminal.attachSession(session)
             terminal.requestFocus()
@@ -80,6 +84,23 @@ class MainActivity : Activity(), ServiceConnection, TerminalViewClient, Terminal
 
     override fun onServiceDisconnected(name: ComponentName?) {
         service = null
+    }
+
+    // ---------- Permiso del micrófono (voz local) ----------
+    private var micDone: ((Boolean) -> Unit)? = null
+
+    fun askMic(done: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { done(true); return }
+        micDone?.invoke(false)
+        micDone = done
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_MIC)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQ_MIC) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); return }
+        val ok = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        micDone?.invoke(ok)
+        micDone = null
     }
 
     // ---------- Fila de teclas extra (Esc, Tab, Ctrl, flechas…) ----------

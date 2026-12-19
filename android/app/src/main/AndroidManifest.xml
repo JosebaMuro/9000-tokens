@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 1.16.0: dictar con el micrófono (voz local, se procesa en el móvil). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 1.10.0: pedir que Android no cierre Infinito en segundo plano. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

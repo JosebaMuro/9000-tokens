@@ -53,6 +53,10 @@ type Config struct {
 	// habla cuando tiene avatar). AvatarVoiceName: voz de FreeLLMAPI.
 	AvatarMute      bool   `json:"avatar_sin_voz,omitempty"`
 	AvatarVoiceName string `json:"avatar_voz,omitempty"`
+	// VoiceEngine: "" = voz local (en el equipo) primero; "freellmapi" =
+	// FreeLLMAPI primero. VoiceLang: idioma para escuchar ("" = es).
+	VoiceEngine string `json:"voz_motor,omitempty"`
+	VoiceLang   string `json:"voz_idioma,omitempty"`
 	// Aislamiento de los comandos de la IA (1.8.0): "" = automático (si hay
 	// una caja lista), "si" = siempre (se prepara si hace falta), "no".
 	Sandbox string `json:"aislamiento,omitempty"`
