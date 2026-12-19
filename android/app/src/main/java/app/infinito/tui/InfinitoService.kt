@@ -171,6 +171,7 @@ class InfinitoService : Service(), TerminalSessionClient {
     private fun mimeOf(f: File): String =
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: when (f.extension.lowercase()) {
             "md" -> "text/markdown"
+            "glb" -> "model/gltf-binary"
             "go", "py", "js", "ts", "sh", "kt", "rs", "c", "cpp", "java" -> "text/plain"
             else -> "application/octet-stream"
         }

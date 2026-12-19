@@ -377,6 +377,18 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
+		case "model3d":
+			// kind: "" lo crea si falta, "rebuild" lo rehace, "save" lo copia a Archivos.
+			var n string
+			if n, err = AvatarModel3D(in.ID, in.Kind == "rebuild", in.Kind == "save"); err == nil {
+				res := avatarsJSON(c)
+				if n != "" {
+					res["exported"] = n
+					res["dir"] = filesDir()
+				}
+				writeJSON(w, res)
+				return
+			}
 		case "export":
 			var n string
 			if n, err = ExportAvatar(in.ID); err == nil {
