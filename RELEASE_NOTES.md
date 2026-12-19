@@ -29,6 +29,34 @@ editor», e Infinito Avatares):
   cabeza humana (nariz, mandíbula y nuca incluidas) y el conjunto mide lo
   que una persona de verdad (la cabeza, 23,5 cm), centrado y apoyado en el
   suelo, para que en realidad aumentada salga a su tamaño.
+
+Y además, **voz local: hablar y escuchar sin internet** (en Infinito y, para
+la voz del avatar, también en Infinito Avatares):
+
+- **Dictar con el micrófono**: en la GUI, el botón del micrófono junto al
+  cuadro de texto; en la TUI, `Ctrl+R`, `/escuchar` o **🎙 Dictar** y luego
+  `Enter`. Lo pasa a texto **Whisper en tu propio equipo** (con tildes y
+  eñes) y lo deja en el cuadro para que lo revises y lo envíes.
+- **La IA habla con una voz Piper en español** que va dentro de la app, sin
+  FreeLLMAPI y sin internet: lee sus respuestas (el avatar mueve los labios
+  igual), «🔊 Voz» crea el audio en el equipo (.wav) y en la TUI hay
+  `/hablar [texto]` y `/callar`.
+- La herramienta de la IA para **transcribir audios y vídeos** también usa
+  Whisper local.
+- **Ajustes → Avatares animados**: motor de voz («En este equipo», por
+  defecto, o FreeLLMAPI, y el otro queda de reserva) e idioma al dictar. En la
+  TUI, `/vozlocal`.
+- Funciona en **Windows, Linux, Termux y Android** (la app pide permiso para
+  el micrófono la primera vez; en Termux hace falta Termux:API para grabar).
+  Nueva orden `infinito voz` (decir, escuchar, grabar). Guía:
+  `guias/10-voz-local.md`.
+
+Y **binarios más ligeros**: FreeLLMAPI se instala sin las herramientas de
+desarrollo que se colaban (typescript, vite, esbuild, pruebas, tipos y
+mapas): ocupa unos 180 MB menos en el disco, la instalación es más rápida y
+el binario completo compensa así parte de lo que añaden los modelos de voz
+(unos 120 MB).
+
 - **Versiones**: Infinito **1.15.0** e Infinito Avatares **1.15.0.a**.
 - **Código fuente** de las dos apps:
   `infinito-1.15.0-codigo-fuente.tar.gz`/`.zip` e

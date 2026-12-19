@@ -121,7 +121,7 @@ guardan en `config.json` (`avatar_ia`, `avatar_usuario`).
 | --- | --- |
 | `GET /app/api/avatars` | Lista, `bot`, `user`, `ffmpeg`, estados y respaldos |
 | `POST /app/api/avatar` | `what`: `use` (`who` bot/user), `rename`, `delete`, `export`, `model3d` (`kind` vacío = crearlo si falta, `rebuild` = rehacerlo, `save` = copia en Archivos → `exported`), `reanimate` (`kind` = estado o vacío, `level` = formato, `answer: "ia"`), `removeclip` (`kind`, `files` = oscuro), `face` (`face` = `{lx,ly,rx,ry,mx,my}` en fracciones del cuadrado, o vacío para detectar), `voice` (`on`, `name`) |
-| `POST /app/api/speak` | `{text}` → audio de FreeLLMAPI (`/v1/audio/speech`, `voice` de la configuración); limpia Markdown, código y enlaces y corta a ~1200 caracteres |
+| `POST /app/api/speak` | `{text}` → audio: desde la 1.15.0, WAV de la voz local (Piper con sherpa-onnx, ver `voice_local.go`) y, de reserva o si `voz_motor` es `freellmapi`, MP3 de FreeLLMAPI (`/v1/audio/speech`, `voice` de la configuración); limpia Markdown, código y enlaces y corta a ~1200 caracteres |
 | `POST /app/upload/avatar` (multipart) | `mode`: `import`, `create` (`name`, `format`, `ai`, `style`, `use`), `clip` (`id`, `state`, `dark`), `still` (`id`) |
 | `GET /app/avatars/<id>/<archivo>` | Archivos del avatar (CSP `sandbox`, `nosniff`) |
 

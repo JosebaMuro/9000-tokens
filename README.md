@@ -9,6 +9,9 @@ interfaz gráfica (GUI) y de terminal (TUI), en Windows, Linux y Android.
 - **GUI o TUI al abrir**: la GUI es una app visual estilo Android moderno (en
   el PC se abre en el navegador; en el APK, a pantalla completa). La TUI es
   la de terminal. Las dos comparten la misma conversación.
+- **Voz local** (1.15.0): dictas con el micrófono (Whisper) y la IA te lee
+  sus respuestas (voz Piper en español), todo en tu equipo y sin internet,
+  en la GUI y en la TUI. Guía: `guias/10-voz-local.md`.
 - **Archivos y multimedia**: desde el chat creas imágenes, vídeo y voz con
   FreeLLMAPI, guardas respuestas y su código en archivos y exportas la
   conversación. Todo queda en la pestaña Archivos.

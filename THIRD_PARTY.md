@@ -10,6 +10,10 @@ modificar, estos programas con sus propias licencias:
 | ffmpeg de Termux y sus bibliotecas (libx264, libx265, libvpx…; solo Android), para los clips MP4 de los avatares | GPL 2.0 o posterior (compilado con x264/x265) y las de cada biblioteca, ver `runtime/termux/PACKAGES.txt`; código fuente en https://ffmpeg.org y https://github.com/termux/termux-packages | https://packages.termux.dev |
 | Termux terminal-view y terminal-emulator (solo el APK) | Apache 2.0 | https://github.com/termux/termux-app |
 | FreeLLMAPI y sus dependencias npm | MIT (FreeLLMAPI) | https://github.com/tashfeenahmed/freellmapi |
+| whisper.cpp (whisper-cli) y el modelo Whisper base q5_1, para la voz local | MIT (whisper.cpp y los pesos de Whisper de OpenAI) | https://github.com/ggml-org/whisper.cpp |
+| sherpa-onnx 1.13.8 (sherpa-onnx-offline-tts) y ONNX Runtime | Apache 2.0 (sherpa-onnx), MIT (ONNX Runtime) | https://github.com/k2-fsa/sherpa-onnx |
+| Voz Piper es_ES davefx (medium) | datos CC0; modelo de https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium | https://github.com/rhasspy/piper |
+| Datos de espeak-ng para el español (fonemas de la voz Piper) | GPL 3.0 o posterior; código fuente en https://github.com/espeak-ng/espeak-ng | https://github.com/espeak-ng/espeak-ng |
 
 
 - github.com/muesli/cancelreader (MIT): copia parcheada en third_party/cancelreader para usar epoll_pwait en Android.
