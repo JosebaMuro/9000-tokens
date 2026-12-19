@@ -4,7 +4,10 @@
 // tipos…) son herramientas de desarrollo que npm deja por los workspaces.
 // Uso: node prune-deps.cjs <carpeta de freellmapi> server shared
 const fs = require('fs'), path = require('path');
-const [root, ...ws] = process.argv.slice(2);
+const [rootArg, ...ws] = process.argv.slice(2);
+// path.resolve: en Windows llega «C:/…» y path.join da «C:\…»; sin esto no
+// se reconocía la carpeta y se borraban dependencias necesarias (dotenv).
+const root = path.resolve(rootArg);
 const nm = path.join(root, 'node_modules');
 const read = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 const keep = new Set();
@@ -15,7 +18,7 @@ function resolve(name, from) {
     const c = path.join(dir, 'node_modules', name);
     if (fs.existsSync(path.join(c, 'package.json'))) return c;
     const up = path.dirname(dir);
-    if (up === dir || !dir.startsWith(root)) return null;
+    if (up === dir || path.relative(root, up).startsWith('..')) return null;
     dir = up;
   }
 }
