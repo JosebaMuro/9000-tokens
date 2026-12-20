@@ -222,7 +222,7 @@ func avTick() tea.Cmd {
 
 // ---------- /avatar ----------
 
-const avatarHelp = "/avatar: lista · /avatar crear RUTA_IMAGEN [nombre] [ia] [estilo TEXTO] · /avatar importar RUTA(.zip/carpeta) · /avatar usar ID [ia|yo] · /avatar quitar [ia|yo] · /avatar exportar ID · /avatar borrar ID · /avatar grande"
+const avatarHelp = "/avatar: lista · /avatar crear RUTA_IMAGEN [nombre] [ia] [estilo TEXTO] · /avatar importar RUTA(.zip/carpeta) · /avatar usar ID [ia|yo] · /avatar quitar [ia|yo] · /avatar exportar ID · /avatar 3d ID [rehacer] · /avatar borrar ID · /avatar grande"
 
 // splitArgs separa por espacios respetando "comillas".
 func splitArgs(s string) []string {
@@ -404,6 +404,17 @@ func (m *model) avatarCommand(rest string) tea.Cmd {
 			m.setFlash(err.Error())
 		} else {
 			m.setFlash("Exportado en formato Muse: " + filepath.Join(filesDir(), n))
+		}
+	case "3d", "glb", "modelo":
+		if !need("el ID del avatar") {
+			return nil
+		}
+		rebuild := len(args) > 1 && (strings.EqualFold(args[1], "rehacer") || strings.EqualFold(args[1], "rebuild"))
+		n, err := AvatarModel3D(args[0], rebuild, true)
+		if err != nil {
+			m.setFlash(err.Error())
+		} else {
+			m.setFlash("Modelo 3D (GLB con textura): " + filepath.Join(filesDir(), n))
 		}
 	case "borrar", "delete":
 		if !need("el ID del avatar") {

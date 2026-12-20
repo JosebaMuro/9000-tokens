@@ -78,6 +78,8 @@ Elige un avatar de la lista. Verás el clip en grande y botones para:
   `.webp` animado.
 - **Quitar** el clip de un estado: pasará a usar el de respaldo.
 - **Cambiar la imagen** y después «Rehacer animaciones».
+- **Modelo 3D (.glb)**: ver y descargar el modelo 3D del avatar (ver
+  «Modelo 3D» más abajo).
 - **Renombrar**, **Exportar** y **Borrar**.
 - **Ojos y boca**: marca a mano el ojo izquierdo, el derecho y la boca si
   la detección automática no los encuentra o se equivoca (dibujos, perfiles,
@@ -150,3 +152,40 @@ apps, «Probar la voz» del editor hace hablar al avatar elegido.
 
 Si un avatar no parpadea ni mueve los labios, abre «Ojos y boca» en el
 editor, márcalos y pulsa «Rehacer animaciones».
+
+## Modelo 3D en GLB con textura realista (1.15.0)
+
+Al crear un avatar desde una imagen, además de las animaciones se crea su
+**modelo 3D** en formato **GLB** (glTF 2.0 binario, el estándar de los
+modelos 3D), en el propio equipo y sin IA.
+
+- **Cómo es**: el personaje recortado de la imagen con volumen: un cuerpo
+  redondeado, la cabeza ovalada que sale hacia delante y, si tiene ojos y
+  boca detectados o marcados, nariz, cuencas de los ojos, labios y barbilla.
+  Por delante lleva **la propia foto como textura** (por eso se ve realista)
+  y un **mapa de relieve** sacado de sus detalles (pelo, telas, arrugas) que
+  hace que la luz los marque. Por detrás tiene los colores del personaje
+  suavizados y el pelo en la cabeza. Es un sólido cerrado.
+- **Verlo**: en el editor, botón **«Modelo 3D (.glb)»**. Se abre un visor
+  que gira solo; arrástralo para girarlo tú.
+- **Descargarlo**: en ese visor, **«Descargar .glb»** (en Android va a
+  `Descargas/Infinito`; también queda en Archivos). Se abre en Blender, el
+  Visor 3D de Windows, Android (Scene Viewer), Unity, Godot o en webs con
+  three.js o `<model-viewer>`.
+- **Rehacer**: si cambias la imagen o marcas a mano los ojos y la boca, el
+  modelo se rehace solo. El botón «Rehacer» del visor lo vuelve a crear.
+  Los avatares que ya tenías lo crean la primera vez que pulsas el botón.
+- **Exportar/importar**: el `.zip` exportado lleva `modelo.glb`, y al
+  importarlo se conserva. Un paquete con un `.glb` suelto también lo
+  importa como modelo del avatar.
+- **TUI** (app principal): `/avatar 3d ID` guarda el `.glb` en la carpeta
+  de archivos; `/avatar 3d ID rehacer` lo vuelve a crear.
+- **Proporciones y tamaño**: usa la imagen entera, no solo el cuadrado de
+  la cara (un cuerpo entero sale con piernas). Brazos, cuello y piernas son
+  casi redondos, el torso más plano y la cabeza tiene medidas humanas. El
+  modelo mide lo que una persona real (la cabeza, unos 23 cm) y está de pie
+  sobre el suelo: en realidad aumentada (Android, Windows) sale a tamaño
+  real.
+- **Límites**: sale de una sola imagen, así que los lados y la espalda se
+  deducen (no se ven en la foto). Funciona mejor con retratos y personajes
+  de frente.

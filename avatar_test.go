@@ -145,6 +145,11 @@ func TestCreateExportImport(t *testing.T) {
 				t.Fatalf("%s: clip %s vacío: %v", f, p, err)
 			}
 		}
+		if mp, err := AvatarFile(a.ID, a.Model); a.Model != model3DFile || err != nil {
+			t.Fatalf("%s: sin modelo 3D: %q", f, a.Model)
+		} else if st, err := os.Stat(mp); err != nil || st.Size() < 10000 {
+			t.Fatalf("%s: modelo 3D vacío: %v", f, err)
+		}
 		n, err := ExportAvatar(a.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -154,7 +159,7 @@ func TestCreateExportImport(t *testing.T) {
 		if err != nil || len(l) != 1 {
 			t.Fatal(err)
 		}
-		if l[0].Name != a.Name || len(l[0].States) != len(a.States) || l[0].Still == "" {
+		if l[0].Name != a.Name || len(l[0].States) != len(a.States) || l[0].Still == "" || l[0].Model != model3DFile || l[0].Original == "" {
 			t.Fatalf("reimportado distinto: %+v vs %+v", l[0], a)
 		}
 		if err := c.UseAvatar(l[0].ID, "bot"); err != nil {
