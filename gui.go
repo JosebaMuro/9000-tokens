@@ -76,6 +76,7 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))
 	mux.HandleFunc("/app/avatar-body/", g.auth(g.serveAvatarBody))
 	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))
+	mux.HandleFunc("/app/voz/escuchar", g.auth(g.listen))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
 	u := "http://127.0.0.1:" + itoa(g.port()) + "/app/#t=" + g.token
@@ -216,6 +217,8 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		Who    string        `json:"who"`
 		On     *bool         `json:"on"`
 		Face   *FaceMarks    `json:"face"`
+		Motor  string        `json:"motor"`
+		Idioma string        `json:"idioma"`
 		Custom *struct {
 			ID          string   `json:"id"`
 			Name        string   `json:"name"`
@@ -293,6 +296,15 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
 	case "avatars":
 		writeJSON(w, avatarsJSON(c))
+	case "voz":
+		// Voz local (1.16.0): estado y opciones.
+		if in.What == "set" {
+			if err := c.SetVoiceOptions(in.Motor, in.Idioma); err != nil {
+				writeErr(w, err)
+				return
+			}
+		}
+		writeJSON(w, c.VoiceInfo())
 	case "speak":
 		data, ct, err := c.Speak(r.Context(), in.Text)
 		if err != nil {
@@ -792,4 +804,35 @@ func (g *GUIServer) uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		res["created"] = l
 	}
 	writeJSON(w, res)
+}
+
+// listen recibe lo grabado con el micrófono (audio tal cual en el cuerpo) y
+// devuelve el texto (Whisper local o FreeLLMAPI).
+func (g *GUIServer) listen(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "usa POST", http.StatusMethodNotAllowed)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<20))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	ext := ".wav"
+	switch ct := r.Header.Get("Content-Type"); {
+	case strings.Contains(ct, "webm"):
+		ext = ".webm"
+	case strings.Contains(ct, "ogg"):
+		ext = ".ogg"
+	case strings.Contains(ct, "mp4"), strings.Contains(ct, "m4a"):
+		ext = ".m4a"
+	case strings.Contains(ct, "mpeg"):
+		ext = ".mp3"
+	}
+	text, via, err := g.core.Listen(r.Context(), data, ext)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"text": text, "via": via})
 }

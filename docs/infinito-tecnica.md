@@ -42,6 +42,7 @@ Versión 1.10.0. Repositorio: `JosebaMuro/9000-tokens`.
 | `history.go` | Historial por proyecto `.infinito/historial.jsonl`, `project_history`, `memory` |
 | `snapshots.go` | Instantáneas por contenido en `.infinito/instantaneas` y deshacer |
 | `gui_computer.go`, `tui_computer.go` | Tarjeta «Ordenador de la IA» y órdenes de la TUI |
+| `voice_local.go`, `cli_voice.go`, `tui_voice.go` | Voz local (1.15.0): Whisper (whisper.cpp) y Piper (sherpa-onnx), grabar y reproducir por sistema, `infinito voz`, órdenes de la TUI |
 
 ## 3. GUI: API local
 
@@ -55,6 +56,10 @@ llamadas llevan la cabecera `X-Token` (o `?t=`) con la clave de la sesión
   `snapshots_on`, `memory`, `clear_history`.
 - `POST /app/api/chat` (respuesta NDJSON: `delta`, `tool`, `route`, `error`),
   `media`, `stop`, `approve`, `save`, `code`, `export`, `project`, `avatar`…
+- `POST /app/api/voz` (`what`: `info` o `set` con `motor` local/freellmapi e
+  `idioma`) y `POST /app/voz/escuchar` (audio en el cuerpo, WAV de 16 kHz
+  desde la GUI) → `{text, via}`; `POST /app/api/speak` devuelve WAV (voz
+  local) o MP3 (FreeLLMAPI).
 - `/app/files/<nombre>` (archivos), `/app/ws/<ruta>` (carpeta del proyecto,
   con CSP `sandbox`), `/app/avatars/<id>/<archivo>`, `POST /app/upload/avatar`.
 
@@ -117,6 +122,7 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
 | `INFINITO_FREELLMAPI_PORT` | Puerto de FreeLLMAPI en una configuración nueva |
 | `INFINITO_FFMPEG` | Ruta de ffmpeg para los clips MP4 |
 | `INFINITO_PC` | Carpeta de los proyectos (por defecto `~/InfinitoPC`) |
+| `INFINITO_VOZ_FILE` | (APK) archivo que vigila la app para grabar y reproducir audio |
 
 ## 8. Ordenador de la IA (1.10.0)
 
@@ -138,6 +144,48 @@ scripts/build-msi.sh dist/infinito-win-x64.exe dist/infinito-win-x64.msi   # WiX
   IA ve las últimas 14 en sus instrucciones. Se recorta a la mitad a los 4 MB.
 - **Pruebas**: `computer_test.go` (incluye bubblewrap real si está instalado
   y captura con Chromium).
+
+## 9. Voz local (1.15.0)
+
+- **Paquete**: `scripts/build-voz.sh <destino> pack/runtime/voz` deja
+  `bin/whisper-cli`, `bin/sherpa-onnx-offline-tts`, `lib/libonnxruntime.so`
+  (en Windows, `onnxruntime.dll` junto al `.exe`) y `modelos/whisper/ggml-base-q5_1.bin`
+  y `modelos/piper/` (voz `es_ES-davefx-medium`, `tokens.txt` y solo los datos
+  de espeak-ng del español). Versiones fijas y SHA-256 comprobados:
+  sherpa-onnx 1.13.8 desde PyPI (`sherpa-onnx-bin`/`-core`; la 2.x quitó
+  espeak-ng y ya no lee texto con voces Piper) y whisper.cpp compilado del
+  código que trae `pywhispercpp` 1.5.1 (estático, AVX2 en x86-64, CRT
+  estático en Windows). Para Android, el job `whisper-android` lo compila
+  con el NDK (páginas de 16 KB) y el de Termux lo recoge en `WHISPER_CLI`.
+- **Motores** (`voice_local.go`): primero los modelos de `<config>/voz`,
+  luego los del paquete y, si no, el PATH. Hablar: Piper → espeak-ng →
+  Windows SAPI (PowerShell) → `say`. Escuchar: whisper-cli (`-l` del
+  idioma, sin marcas de tiempo; quita `[BLANK_AUDIO]`, `(música)`…); otros
+  formatos pasan por ffmpeg a WAV de 16 kHz. `Speak`, la voz de 🔊 Voz y
+  `transcribe_audio` usan el motor elegido (`voz_motor`, por defecto local) y
+  el otro de reserva. `vozEnv` pone `LD_LIBRARY_PATH` (en Android también la
+  libc++ de Termux).
+- **Grabar y reproducir** (TUI y CLI): Linux `pw-record`/`parecord`/
+  `arecord`/ffmpeg y `pw-play`/`paplay`/`ffplay`/`aplay`; Windows MCI de
+  winmm y `Media.SoundPlayer` por PowerShell; Termux
+  `termux-microphone-record` y `play-audio`/`termux-media-player`; macOS sox
+  o ffmpeg y `afplay`. En el APK, `VoiceBridge.kt` vigila `INFINITO_VOZ_FILE`
+  (peticiones `grabar`, `parar`, `reproducir`, `callar`; respuesta en
+  `<archivo>.<id>.ok|.error`), graba con `AudioRecord` a WAV de 16 kHz y pide
+  `RECORD_AUDIO` a la actividad visible. La GUI del APK concede el micrófono
+  a `getUserMedia` en `onPermissionRequest` solo para 127.0.0.1.
+- **Pruebas**: `voice_local_test.go` (motores de prueba), `smoke-test.sh`
+  (Piper dice una frase con tildes y eñes y Whisper la tiene que entender,
+  en Linux y Windows).
+
+## 10. Tamaño de los binarios (1.15.0)
+
+`scripts/prune-deps.cjs` deja en `apps/freellmapi` solo el cierre de las
+dependencias de producción de `server` y `shared` (npm dejaba typescript,
+vite, esbuild, vitest, msw… por los workspaces) y quita fuentes TypeScript,
+mapas, tipos, documentación y el código de SQLite ya compilado: FreeLLMAPI
+pasa de ~231 MB a ~49 MB instalado. También se quitan `libtcl`/`libtk` de
+Python y el binario de pruebas `infinito.test` que estaba en el repositorio.
 
 ## Código fuente en la release
 

@@ -146,7 +146,7 @@ func (m *model) viewHome() string {
 
 // ======================= Chat =======================
 
-var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos · /avatar · /deshacer · /instantaneas [volver ID] · /procesos [parar ID] · /memoria · /historial · /aislamiento [auto|si|no|preparar] · /entornos"
+var chatHelp = "Comandos: /imagen TEXTO · /video TEXTO · /voz TEXTO · /escuchar (Ctrl+R: dictar con el micrófono) · /hablar [TEXTO] · /callar · /vozlocal [local|freellmapi|idioma es] · /guardar · /codigo · /exportar · /modelo NOMBRE · /razonamiento bajo|medio|alto · /sistema TEXTO · /nuevo · /proyecto [NOMBRE] · /agente si|no · /herramientas · /tareas [lanzar|pausar|seguir|borrar ID] · /avisos · /avatar · /deshacer · /instantaneas [volver ID] · /procesos [parar ID] · /memoria · /historial · /aislamiento [auto|si|no|preparar] · /entornos"
 
 func (m *model) chatAction(what, arg string) tea.Cmd {
 	switch what {
@@ -189,6 +189,8 @@ func (m *model) chatAction(what, arg string) tea.Cmd {
 		return m.switchTab(tabProjects)
 	case "avatar":
 		return m.avatarCommand("grande")
+	case "mic":
+		return m.toggleListen()
 	case "export":
 		n, err := m.core.ExportChat()
 		if err != nil {
@@ -246,6 +248,9 @@ func (m *model) keyChat(k tea.KeyMsg) tea.Cmd {
 	switch k.String() {
 	case "enter":
 		text := strings.TrimSpace(m.ta.Value())
+		if m.rec != nil && (text == "" || !strings.HasPrefix(text, "/")) {
+			return m.stopListen()
+		}
 		if text == "" {
 			return nil
 		}
@@ -268,8 +273,13 @@ func (m *model) keyChat(k tea.KeyMsg) tea.Cmd {
 		m.renderChat()
 		return waitChat(ch)
 	case "esc":
+		if m.cancelListen() || m.stopSpeaking() {
+			return nil
+		}
 		m.core.Stop()
 		return nil
+	case "ctrl+r":
+		return m.toggleListen()
 	case "ctrl+n":
 		return m.newChat()
 	case "ctrl+o":
@@ -306,6 +316,8 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		return m.mediaCmd("video", rest)
 	case "/voz", "/audio", "/tts":
 		return m.mediaCmd("audio", rest)
+	case "/escuchar", "/dictar", "/mic", "/micro", "/hablar", "/leer", "/say", "/callar", "/silencio", "/vozlocal", "/voz-local", "/vozmotor":
+		return m.voiceCommand(strings.ToLower(f[0]), rest)
 	case "/guardar", "/save":
 		return m.saveAnswer(-1)
 	case "/codigo", "/código", "/code":
@@ -461,13 +473,15 @@ func (m *model) onChatEvent(msg chatEvMsg) tea.Cmd {
 	if msg.ch == nil {
 		m.liveTool = nil
 		// El canal se cerró: Core ya guardó la respuesta.
+		var speak tea.Cmd
 		if m.streaming {
 			m.avDone = time.Now()
+			speak = m.autoSpeak()
 		}
 		m.streaming = false
 		m.partial = ""
 		m.renderChat()
-		return nil
+		return speak
 	}
 	m.renderChat()
 	return waitChat(msg.ch)
@@ -577,6 +591,14 @@ func (m *model) viewChat(height int) string {
 		actions = append(actions, m.btn("chat:stop:", "■ Parar", sBtnBad))
 	} else {
 		actions = append(actions, m.btn("chat:send:", "Enviar", sBtnPri))
+	}
+	switch {
+	case m.rec != nil:
+		actions = append(actions, m.btn("chat:mic:", "⏹ Terminar", sBtnBad))
+	case m.listening:
+		actions = append(actions, m.btn("chat:mic:", "🎙 …", sBtn))
+	default:
+		actions = append(actions, m.btn("chat:mic:", "🎙 Dictar", sBtn))
 	}
 	actions = append(actions,
 		m.btn("chat:image:", "🖼 Imagen", sBtn),

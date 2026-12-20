@@ -19,6 +19,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -37,7 +38,7 @@ import java.net.URL
 /** La interfaz gráfica de Infinito a pantalla completa (servida por el propio binario). */
 class GuiActivity : Activity(), ServiceConnection {
 
-    companion object { private const val PICK_FILES = 41 }
+    companion object { private const val PICK_FILES = 41; private const val REQ_MIC = 52 }
 
     private lateinit var web: WebView
     private lateinit var overlay: LinearLayout
@@ -75,6 +76,16 @@ class GuiActivity : Activity(), ServiceConnection {
             addJavascriptInterface(Bridge(), "Android")
             // Elegir archivos (<input type=file>): importar o crear avatares.
             webChromeClient = object : WebChromeClient() {
+                // Dictar con el micrófono (voz local): la página usa getUserMedia.
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val wantsMic = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (!wantsMic || request.origin?.host.let { it != "127.0.0.1" && it != "localhost" }) { request.deny(); return }
+                    main.post {
+                        askMic { ok ->
+                            if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+                        }
+                    }
+                }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCb?.onReceiveValue(null)
                     fileCb = cb
@@ -159,13 +170,32 @@ class GuiActivity : Activity(), ServiceConnection {
         val s = (binder as InfinitoService.LocalBinder).service
         service = s
         s.guiListener = { code -> main.post { onExit(code) } }
+        s.voice.askMic = { done -> askMic(done) }
         s.requestSession("gui") { waitAndLoad(s) }
     }
 
     override fun onServiceDisconnected(name: ComponentName?) { service = null }
 
+    // ---------- Permiso del micrófono (voz local) ----------
+    private var micDone: ((Boolean) -> Unit)? = null
+
+    fun askMic(done: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { done(true); return }
+        micDone?.invoke(false)
+        micDone = done
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_MIC)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQ_MIC) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); return }
+        val ok = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        micDone?.invoke(ok)
+        micDone = null
+    }
+
     override fun onDestroy() {
         service?.guiListener = null
+        service?.voice?.askMic = null
         waiting = false
         runCatching { unbindService(this) }
         web.destroy()

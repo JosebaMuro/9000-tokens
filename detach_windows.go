@@ -43,3 +43,16 @@ func pidIsNode(pid int) bool {
 	out, err := c.Output()
 	return err == nil && strings.Contains(strings.ToLower(string(out)), "node.exe")
 }
+
+// hideConsole: los programas de voz (PowerShell, whisper…) sin ventana negra.
+func hideConsole(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+}
+
+// interrupt pide a un programa que termine (en Windows no hay SIGINT para
+// procesos sin consola: se cierra).
+func interrupt(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+}

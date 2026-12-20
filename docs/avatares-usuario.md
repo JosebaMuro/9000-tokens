@@ -150,6 +150,11 @@ respuesta tiene además un botón de altavoz para escucharla otra vez. La voz
 es la de FreeLLMAPI; si no responde, se usa la voz del sistema. En las dos
 apps, «Probar la voz» del editor hace hablar al avatar elegido.
 
+**Voz local (1.15.0)**: en las dos apps el avatar habla con una **voz Piper
+en español que va dentro de la app**, sin internet ni FreeLLMAPI, y mueve los
+labios igual. En Ajustes → Avatares animados se elige el **motor de voz** («En
+este equipo», por defecto, o FreeLLMAPI, y el otro queda de reserva).
+
 Si un avatar no parpadea ni mueve los labios, abre «Ojos y boca» en el
 editor, márcalos y pulsa «Rehacer animaciones».
 

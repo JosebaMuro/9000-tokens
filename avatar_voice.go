@@ -75,12 +75,32 @@ func (c *Core) SetAvatarVoice(on bool, name string) error {
 	return c.cfg.Save()
 }
 
-// Speak convierte el texto en voz con FreeLLMAPI. Devuelve el audio y su tipo.
+// Speak convierte el texto en voz (local o FreeLLMAPI). Devuelve el audio y su tipo.
 func (c *Core) Speak(ctx context.Context, text string) ([]byte, string, error) {
 	text = cleanSpeech(text)
 	if text == "" {
 		return nil, "", errors.New("no hay nada que decir")
 	}
+	// 1.16.0: voz local primero (sin internet); FreeLLMAPI de reserva, o al
+	// revés si el usuario lo ha elegido así.
+	if c.speakLocalFirst() {
+		if data, _, err := localSpeak(ctx, text); err == nil {
+			return data, "audio/wav", nil
+		} else if ctx.Err() != nil {
+			return nil, "", err
+		}
+	}
+	data, ct, err := c.speakRemote(ctx, text)
+	if err != nil && !c.speakLocalFirst() && localTTSEngine() != "" && ctx.Err() == nil {
+		if d, _, e := localSpeak(ctx, text); e == nil {
+			return d, "audio/wav", nil
+		}
+	}
+	return data, ct, err
+}
+
+// speakRemote: la voz de FreeLLMAPI.
+func (c *Core) speakRemote(ctx context.Context, text string) ([]byte, string, error) {
 	if err := c.ensureFreeLLMAPI(ctx, nil); err != nil {
 		return nil, "", err
 	}

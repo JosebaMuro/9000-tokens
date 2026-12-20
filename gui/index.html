@@ -133,6 +133,9 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 .bar textarea{flex:1;border:0;background:transparent;resize:none;outline:none;padding:12px 4px;max-height:40vh;min-height:48px;line-height:24px}
 .send{width:48px;height:48px;border-radius:50%;border:0;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;cursor:pointer;flex:none}
 .send:disabled{opacity:.4}
+.ib.mic.rec{background:var(--error-c);color:var(--on-error-c);animation:micpulse 1.2s ease-in-out infinite}
+.ib.mic.busy{opacity:.5;animation:spin 1.2s linear infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--error-c) 45%,transparent)}}
 .send.stop{background:var(--error-c);color:var(--on-error-c)}
 
 /* Tarjetas y formularios */
@@ -299,6 +302,7 @@ body.editor .noeditor{display:none!important}
  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
  <symbol id="i-image" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
  <symbol id="i-movie" viewBox="0 0 24 24"><path d="m18 4 2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
  <symbol id="i-save" viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></symbol>
  <symbol id="i-code" viewBox="0 0 24 24"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></symbol>
@@ -352,6 +356,7 @@ body.editor .noeditor{display:none!important}
      <div class="bar">
       <button class="ib" id="tools" title="Más opciones"><svg class="i"><use href="#i-add"/></svg></button>
       <textarea id="input" rows="1" placeholder="Escribe un mensaje"></textarea>
+      <button class="ib mic" id="mic" title="Dictar con el micrófono (se pasa a texto en tu equipo)"><svg class="i"><use href="#i-mic"/></svg></button>
       <button class="send" id="send" title="Enviar" disabled><svg class="i"><use id="sendIcon" href="#i-send"/></svg></button>
      </div>
     </div>
@@ -485,8 +490,11 @@ body.editor .noeditor{display:none!important}
      <div id="sAvatars"></div>
      <div class="row" style="margin-top:8px"><button class="btn filled" id="avCreate"><svg class="i"><use href="#i-image"/></svg>Crear desde una imagen</button><button class="btn tonal" id="avImport"><svg class="i"><use href="#i-download"/></svg>Importar paquete</button></div>
      <small id="avNote"></small>
-     <div class="switchrow"><div>Voz del avatar<small>La IA lee sus respuestas en voz alta y su avatar mueve los labios y parpadea mientras habla. Usa la voz de FreeLLMAPI; si no responde, la del sistema.</small></div><label class="sw"><input type="checkbox" id="sVoice"><span></span></label></div>
-     <div class="field"><label for="sVoiceName">Voz</label><select id="sVoiceName"></select></div>
+     <div class="switchrow"><div>Voz del avatar<small>La IA lee sus respuestas en voz alta y su avatar mueve los labios y parpadea mientras habla.</small></div><label class="sw"><input type="checkbox" id="sVoice"><span></span></label></div>
+     <div class="field"><label for="sVozMotor">Motor de voz</label><select id="sVozMotor"><option value="local">En este equipo (sin internet)</option><option value="freellmapi">FreeLLMAPI (la local queda de reserva)</option></select></div>
+     <div class="field"><label for="sVozIdioma">Idioma al dictar</label><select id="sVozIdioma"><option value="es">Español</option><option value="en">Inglés</option><option value="fr">Francés</option><option value="pt">Portugués</option><option value="it">Italiano</option><option value="de">Alemán</option><option value="ca">Catalán</option><option value="eu">Euskera</option><option value="gl">Gallego</option><option value="auto">Detectar solo</option></select></div>
+     <small id="sVozInfo"></small>
+     <div class="field"><label for="sVoiceName">Voz de FreeLLMAPI</label><select id="sVoiceName"></select></div>
      <div class="row"><button class="btn tonal" id="sVoiceTry"><svg class="i"><use href="#i-voice"/></svg>Probar la voz</button></div>
      <div class="row" style="margin-top:8px"><button class="btn text" data-go="avatars"><svg class="i"><use href="#i-edit"/></svg>Abrir el editor de avatares</button></div>
      <input type="file" id="avFile" multiple accept=".zip,image/*,video/*,.webp,.mp4,.webm,.gif,.mov,.glb" style="display:none">
@@ -1532,7 +1540,7 @@ function lfStart(a,els){LF.sim=false;LF.level=0;LF.t0=performance.now();LF.next=
   lfMount(els);cancelAnimationFrame(LF.raf);lfFrame()}
 function lfSys(text,a,els){
   // Voz del sistema si FreeLLMAPI no la da: los labios siguen un ritmo de habla.
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){snack('No hay voz disponible: FreeLLMAPI no respondió y este sistema no tiene voz');lfHush();return}
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){snack('No hay voz disponible en este equipo ni en FreeLLMAPI');lfHush();return}
   const u=new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g,' ').replace(/[*_#>`|]/g,'').slice(0,1200));u.lang='es-ES';
   const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;
   u.onstart=()=>{LF.sim=true};u.onend=u.onerror=()=>{if(LF.utt===u)lfHush()};
@@ -1649,11 +1657,67 @@ $('#edCreate').onclick=()=>$('#avCreate').click();
 $('#edImport').onclick=$('#edImport2').onclick=()=>$('#avImport').click();
 $('#edRefresh').onclick=loadAvatars;
 
+/* ---------- Voz local (1.16.0): dictar con el micrófono ---------- */
+// Se graba en el navegador (WAV de 16 kHz) y lo pasa a texto Whisper en el
+// propio equipo (o FreeLLMAPI si no hay voz local).
+const MIC={on:false,busy:false};let VOZ={};
+function micUI(){const b=$('#mic');if(!b)return;b.classList.toggle('rec',MIC.on);b.classList.toggle('busy',MIC.busy);
+  b.title=MIC.on?'Grabando… pulsa para terminar ('+Math.round((Date.now()-MIC.t0)/1000)+' s)':MIC.busy?'Pasando a texto…':'Dictar con el micrófono (se pasa a texto en tu equipo)'}
+async function micStart(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){snack('Este navegador no deja usar el micrófono');return}
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){snack('No puedo usar el micrófono: '+(e.name==='NotAllowedError'?'falta el permiso':(e.message||e.name)));return}
+  lfHush();
+  const ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')try{await ac.resume()}catch(e){}
+  const src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1);
+  Object.assign(MIC,{on:true,st,ac,src,pr,chunks:[],rate:ac.sampleRate,t0:Date.now()});
+  pr.onaudioprocess=e=>{if(MIC.on)MIC.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
+  src.connect(pr);pr.connect(ac.destination);
+  MIC.timer=setInterval(()=>{micUI();if(Date.now()-MIC.t0>180000)micStop(true)},500);micUI();
+  snack('Te escucho… pulsa el micrófono otra vez para terminar');
+}
+function micWav(){
+  const n=MIC.chunks.reduce((a,c)=>a+c.length,0),all=new Float32Array(n);let o=0;for(const c of MIC.chunks){all.set(c,o);o+=c.length}
+  const ratio=MIC.rate/16000,len=Math.floor(n/ratio),pcm=new Int16Array(len);
+  for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n-1,Math.floor((i+1)*ratio));let s=0,k=0;for(let j=a;j<=b;j++){s+=all[j];k++}
+    const v=Math.max(-1,Math.min(1,k?s/k:0));pcm[i]=v<0?v*0x8000:v*0x7fff}
+  const buf=new ArrayBuffer(44+pcm.length*2),d=new DataView(buf),w=(p,t)=>{for(let i=0;i<t.length;i++)d.setUint8(p+i,t.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
+  d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);return {blob:new Blob([buf],{type:'audio/wav'}),secs:len/16000};
+}
+async function micStop(keep){
+  if(!MIC.on)return;MIC.on=false;clearInterval(MIC.timer);
+  try{MIC.pr.disconnect();MIC.src.disconnect()}catch(e){}
+  MIC.st.getTracks().forEach(t=>t.stop());try{MIC.ac.close()}catch(e){}
+  micUI();if(!keep)return;
+  const {blob,secs}=micWav();MIC.chunks=[];
+  if(secs<0.4){snack('Muy corto: mantén el micrófono un poco más');return}
+  MIC.busy=true;micUI();
+  try{
+    const r=await fetch('/app/voz/escuchar',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'audio/wav'},body:blob});
+    let j={};try{j=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    const t=(j.text||'').trim();
+    if(!t){snack('No he entendido nada. Prueba a hablar más cerca del micrófono');return}
+    input.value=(input.value.trim()?input.value.trimEnd()+' ':'')+t;input.dispatchEvent(new Event('input'));input.focus();
+  }catch(e){fail(e)}finally{MIC.busy=false;micUI()}
+}
+$('#mic').onclick=()=>{if(MIC.busy)return;MIC.on?micStop(true):micStart()};
+function renderVoz(){
+  const m=$('#sVozMotor');if(!m||!VOZ.motor)return;m.value=VOZ.motor;$('#sVozIdioma').value=VOZ.idioma||'es';
+  const no='no hay';$('#sVozInfo').textContent='En este equipo · hablar: '+(VOZ.tts||no)+' · escuchar: '+(VOZ.stt||no)+(VOZ.tts&&VOZ.stt?' · funciona sin internet':' · lo que falte lo hace FreeLLMAPI');
+}
+async function loadVoz(){try{VOZ=await api('voz',{what:'info'});renderVoz()}catch(e){}}
+async function saveVoz(){try{VOZ=await api('voz',{what:'set',motor:$('#sVozMotor').value,idioma:$('#sVozIdioma').value});renderVoz();snack('Guardado')}catch(e){fail(e)}}
+$('#sVozMotor').onchange=saveVoz;$('#sVozIdioma').onchange=saveVoz;
+
 /* ---------- Arranque ---------- */
 if(!TOKEN){document.body.innerHTML='<div class="empty"><div class="logo">♾</div><h2>Abre Infinito desde su ventana</h2><p>Esta dirección necesita el enlace completo que muestra Infinito al arrancar.</p></div>'}
 else{
   history.replaceState(null,'',location.pathname);
-  S.stick=true;loadAvatars();loadState();updateSend();
+  S.stick=true;loadAvatars();loadState();updateSend();loadVoz();
   if(EDITOR)go('avatars');else loadHistory();
   setInterval(()=>{if(!document.hidden)loadState()},4000);
   // Si algo cambia la conversación desde fuera (otra ventana), la recargamos.

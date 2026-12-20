@@ -187,6 +187,16 @@ func (c *Core) Media(kind, prompt string) (storedMsg, error) {
 }
 
 func (c *Core) generate(ctx context.Context, kind, prompt string) ([]string, string, error) {
+	// 1.16.0: la voz se genera en el propio equipo si hay voz local.
+	if kind == "audio" && c.speakLocalFirst() {
+		if data, engine, err := localSpeak(ctx, prompt); err == nil {
+			name, err := saveFile("voz", ".wav", data)
+			if err != nil {
+				return nil, "", err
+			}
+			return []string{name}, "Voz local · " + engine, nil
+		}
+	}
 	base, key := c.endpoint()
 	var path string
 	var body map[string]any

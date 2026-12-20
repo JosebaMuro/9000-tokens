@@ -67,7 +67,7 @@ Ajustes).
   («cada día a las 8…»).
 
 En la TUI los mismos botones están abajo y hay comandos: `/imagen`, `/video`,
-`/voz`, `/guardar`, `/codigo`, `/exportar`, `/modelo`, `/razonamiento`,
+`/voz`, `/escuchar`, `/hablar`, `/callar`, `/vozlocal`, `/guardar`, `/codigo`, `/exportar`, `/modelo`, `/razonamiento`,
 `/proyecto`, `/agente`, `/tareas`, `/avatar`, `/deshacer`, `/instantaneas`,
 `/procesos`, `/aislamiento`, `/entornos`, `/memoria`, `/historial`… Escribe `/ayuda` para verlos.
 
@@ -80,12 +80,29 @@ según lo que hace la IA: despertando, en reposo, pensando, creando algo,
 [avatares-usuario.md](avatares-usuario.md).
 
 Desde la 1.12.0 el avatar **parpadea, mueve los labios y habla**: la IA lee
-sus respuestas en voz alta (voz de FreeLLMAPI) y su avatar mueve la boca al
+sus respuestas en voz alta (desde la 1.15.0 con la voz local del equipo; antes, la de FreeLLMAPI) y su avatar mueve la boca al
 ritmo del audio. Se quita o se cambia la voz en Ajustes → Avatares animados
 → «Voz del avatar»; el botón de altavoz de cada respuesta la lee otra vez.
 
 Desde la 1.13.0 la app de Android trae **ffmpeg** dentro, así que los clips
 de los avatares salen en MP4 (como los de Muse) sin instalar nada.
+
+### Voz local (1.15.0)
+
+Infinito **habla y escucha en tu equipo, sin internet**: Whisper pasa a texto
+lo que dices y una voz Piper en español lee las respuestas.
+
+- **Dictar**: en la GUI, el botón del **micrófono** junto al cuadro de texto
+  (púlsalo, habla y vuelve a pulsarlo); en la TUI, `Ctrl+R`, `/escuchar` o
+  **🎙 Dictar** y luego `Enter`. El texto queda en el cuadro para revisarlo.
+- **Oír**: la IA lee sus respuestas si tiene avatar y la voz activada; en la
+  TUI también `/hablar [texto]` y `/callar`.
+- **Ajustes → Avatares animados**: motor de voz (en este equipo o
+  FreeLLMAPI) e idioma al dictar.
+- En Android la primera vez pide permiso para el micrófono. En Termux hace
+  falta Termux:API para grabar.
+
+Guía completa: `guias/10-voz-local.md`.
 
 ## 5. Dónde se guarda todo
 
@@ -95,6 +112,7 @@ de los avatares salen en MP4 (como los de Muse) sin instalar nada.
 | Carpetas de los proyectos | `InfinitoPC/<proyecto>` |
 | Configuración, avatares, tareas | `infinito config` dice la ruta (`~/.config/infinito`, `%AppData%\infinito`) |
 | FreeLLMAPI y Node.js | `~/.infinito` (`%LOCALAPPDATA%\infinito`) |
+| Voz local (Whisper, Piper) | `~/.infinito/runtime/voz`; tus modelos, en `voz/` de la configuración |
 
 ## 6. Problemas frecuentes
 

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -223,7 +224,7 @@ var autoTools = []toolSpec{
 			"path":   str("Dónde guardarlo, relativo al proyecto."),
 		}, Req: []string{"prompt"}},
 	{Name: "transcribe_audio",
-		Desc: "Convierte en texto un audio o vídeo del proyecto (mp3, wav, m4a, ogg, mp4…) con FreeLLMAPI.",
+		Desc: "Convierte en texto un audio o vídeo del proyecto (mp3, wav, m4a, ogg, mp4…) con Whisper en el propio equipo (o FreeLLMAPI si no hay).",
 		Params: map[string]any{
 			"path":     str("Archivo, relativo al proyecto."),
 			"language": str("Idioma (es, en…), opcional."),
@@ -1049,12 +1050,38 @@ func (c *Core) transcribeTool(ctx context.Context, ws string, a map[string]any) 
 	if err != nil {
 		return err.Error(), false
 	}
+	if st, err := os.Stat(p); err != nil {
+		return err.Error(), false
+	} else if st.Size() > 100<<20 && localSTTEngine() == "" {
+		return "El archivo pasa de 100 MB: córtalo antes (por ejemplo con ffmpeg).", false
+	}
+	// 1.16.0: Whisper local primero (o FreeLLMAPI, según el motor de voz).
+	text, via, err := c.TranscribeFile(ctx, p, argStr(a, "language"))
+	if err != nil {
+		return "No se pudo transcribir: " + err.Error() + " (la versión completa de Infinito trae Whisper local; también vale un proveedor con Whisper en FreeLLMAPI, como Groq).", false
+	}
+	text = strings.TrimSpace(text)
+	if s := argStr(a, "save_to"); s != "" {
+		if sp, err := insideDir(ws, s); err == nil {
+			_ = os.MkdirAll(filepath.Dir(sp), 0o755)
+			_ = os.WriteFile(sp, []byte(text+"\n"), 0o644)
+			text = "Guardado en " + s + ".\n\n" + text
+		}
+	}
+	return short(text+"\n\n(transcrito con "+via+")", docMaxChars), true
+}
+
+// remoteTranscribe pasa a texto un archivo con FreeLLMAPI (/audio/transcriptions).
+func (c *Core) remoteTranscribe(ctx context.Context, p, lang string) (string, error) {
 	data, err := os.ReadFile(p)
 	if err != nil {
-		return err.Error(), false
+		return "", err
 	}
 	if len(data) > 100<<20 {
-		return "El archivo pasa de 100 MB: córtalo antes (por ejemplo con ffmpeg).", false
+		return "", errors.New("el archivo pasa de 100 MB")
+	}
+	if err := c.ensureFreeLLMAPI(ctx, nil); err != nil {
+		return "", err
 	}
 	base, key := c.endpoint()
 	var lastErr string
@@ -1065,8 +1092,8 @@ func (c *Core) transcribeTool(ctx context.Context, ws string, a map[string]any) 
 		fw.Write(data)
 		mw.WriteField("model", model)
 		mw.WriteField("response_format", "json")
-		if l := argStr(a, "language"); l != "" {
-			mw.WriteField("language", l)
+		if lang != "" {
+			mw.WriteField("language", lang)
 		}
 		mw.Close()
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
@@ -1078,7 +1105,7 @@ func (c *Core) transcribeTool(ctx context.Context, ws string, a map[string]any) 
 		resp, err := httpc.Do(req)
 		if err != nil {
 			cancel()
-			return "No se pudo transcribir: " + err.Error(), false
+			return "", err
 		}
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 		resp.Body.Close()
@@ -1097,17 +1124,9 @@ func (c *Core) transcribeTool(ctx context.Context, ws string, a map[string]any) 
 		if json.Unmarshal(b, &r) == nil && r.Text != "" {
 			text = r.Text
 		}
-		text = strings.TrimSpace(text)
-		if s := argStr(a, "save_to"); s != "" {
-			if sp, err := insideDir(ws, s); err == nil {
-				_ = os.MkdirAll(filepath.Dir(sp), 0o755)
-				_ = os.WriteFile(sp, []byte(text+"\n"), 0o644)
-				text = "Guardado en " + s + ".\n\n" + text
-			}
-		}
-		return short(text, docMaxChars), true
+		return strings.TrimSpace(text), nil
 	}
-	return "FreeLLMAPI no pudo transcribirlo: " + lastErr + " (activa en su panel un proveedor con Whisper, como Groq, o usa un programa local como whisper.cpp con run_command).", false
+	return "", errors.New("FreeLLMAPI no pudo transcribirlo: " + lastErr)
 }
 
 func (c *Core) analyzeImageTool(ctx context.Context, ws string, a map[string]any) (string, bool) {

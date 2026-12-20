@@ -34,6 +34,7 @@ Uso:
                            (para dejarlo siempre en marcha: servicio, Termux:Boot…)
   infinito tareas lista    enseña las tareas programadas
   infinito tarea ID        ejecuta ya una tarea y enseña el resultado
+  infinito voz             voz local: decir, escuchar, grabar (ver infinito voz help)
   infinito config          muestra dónde está el archivo de configuración
   infinito version         muestra la versión
 
@@ -110,6 +111,8 @@ func main() {
 		}
 	case "git":
 		os.Exit(runGitLite(args[1:], os.Stdout, os.Stderr))
+	case "voz", "voice":
+		runVoice(cfg, args[1:])
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":

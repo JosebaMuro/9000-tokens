@@ -382,6 +382,11 @@ type model struct {
 	histLen   int
 	liveTool  *ToolEvent
 
+	// Voz local (1.16.0)
+	rec       *Recording
+	listening bool
+	voicePlay *Playback
+
 	// Avatar animado
 	avCache   *Avatar
 	avBig     bool
@@ -609,6 +614,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.avCache, m.avStart = nil, time.Now()
 		}
 		return m, m.avTickCmd()
+
+	case voiceTextMsg:
+		return m, m.onVoiceText(msg)
+	case voiceSpokenMsg:
+		return m, m.onVoiceSpoken(msg)
+	case voiceEndMsg:
+		if m.voicePlay == msg.pb {
+			m.voicePlay = nil
+		}
+		return m, nil
 
 	case mediaDoneMsg:
 		if msg.err != nil {

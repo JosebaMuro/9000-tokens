@@ -74,7 +74,7 @@ if [ -n "$pbs_triple" ]; then
   ( cd "$PACK/runtime/python"
     rm -rf include share lib/tcl* lib/tk* lib/itcl* lib/thread* tcl
     for d in lib/python3.* Lib; do [ -d "$d" ] && rm -rf "$d/test" "$d/idlelib" "$d/tkinter" "$d/turtledemo" "$d"/config-3.*; done
-    rm -f lib/python3.*/lib-dynload/_tkinter* DLLs/_tkinter* DLLs/tcl* DLLs/tk* ) || true
+    rm -f lib/python3.*/lib-dynload/_tkinter* DLLs/_tkinter* DLLs/tcl* DLLs/tk* lib/libtcl* lib/libtk* ) || true
 fi
 if [ "$TARGET" = win-x64 ]; then
   echo "== MinGit"
@@ -96,6 +96,15 @@ if [ "$TARGET" = termux-arm64 ]; then
   GIT_VER="termux-$(grep '^git ' "$PACK/runtime/termux/PACKAGES.txt" | cut -d' ' -f2)"
 fi
 
+# Voz local (1.16.0): Whisper para escuchar y Piper para hablar, sin internet.
+VOZ_VER=""
+if [ "${VOZ:-1}" != 0 ]; then
+  echo "== Voz local"
+  VOZ_WORK="$WORK/voz-build" bash "$ROOT/scripts/build-voz.sh" "$TARGET" "$PACK/runtime/voz"
+  rm -rf "$WORK/voz-build"
+  VOZ_VER="whisper-base-q5_1+piper-es_ES-davefx"
+fi
+
 echo "== FreeLLMAPI"
 git clone --depth 1 ${FREELLMAPI_REF:+--branch "$FREELLMAPI_REF"} https://github.com/tashfeenahmed/freellmapi "$WORK/freellmapi"
 ( cd "$WORK/freellmapi"
@@ -107,13 +116,16 @@ git clone --depth 1 ${FREELLMAPI_REF:+--branch "$FREELLMAPI_REF"} https://github
   if [ "$TARGET" = termux-arm64 ]; then FLFLAGS+=(--os=android --cpu=arm64 --ignore-scripts); fi
   npm ci "${FLFLAGS[@]}" -w server -w shared
   node "$ROOT/scripts/deref.cjs" "$PWD"
+  # 1.16.0: fuera las herramientas de desarrollo que npm deja por los
+  # workspaces (typescript, vite, esbuild…), fuentes, tipos y mapas (~180 MB).
+  node "$ROOT/scripts/prune-deps.cjs" "$PWD" server shared
   if [ "$TARGET" = termux-arm64 ]; then rm -rf node_modules/better-sqlite3 node_modules/@img node_modules/sharp; fi
   rm -rf .git docs repo-assets desktop client/src client/node_modules examples cli/src node_modules/@freellmapi/server/node_modules )
 FL_VER=$(node -p "require('$WORK/freellmapi/server/package.json').version")
 mv "$WORK/freellmapi" "$PACK/apps/freellmapi"
 
 cat > "$PACK/pack.json" <<JSON
-{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER"}}
+{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER","voz":"$VOZ_VER"}}
 JSON
 cat "$PACK/pack.json"
 
