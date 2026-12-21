@@ -105,6 +105,15 @@ if [ "${VOZ:-1}" != 0 ]; then
   VOZ_VER="whisper-base-q5_1+piper-es_ES-davefx"
 fi
 
+# IA local (1.16.0): llama-server y sd-server; los modelos se descargan al usarlos.
+IA_VER=""
+if [ "${IA_LOCAL:-1}" != 0 ]; then
+  echo "== IA local"
+  IA_WORK="$WORK/ia-build" bash "$ROOT/scripts/build-ia-local.sh" "$TARGET" "$PACK/runtime/ia-local"
+  rm -rf "$WORK/ia-build"
+  IA_VER="llama.cpp(llama-cpp-python-0.3.38)+stable-diffusion.cpp(0.4.7)"
+fi
+
 echo "== FreeLLMAPI"
 git clone --depth 1 ${FREELLMAPI_REF:+--branch "$FREELLMAPI_REF"} https://github.com/tashfeenahmed/freellmapi "$WORK/freellmapi"
 ( cd "$WORK/freellmapi"
@@ -125,7 +134,7 @@ FL_VER=$(node -p "require('$WORK/freellmapi/server/package.json').version")
 mv "$WORK/freellmapi" "$PACK/apps/freellmapi"
 
 cat > "$PACK/pack.json" <<JSON
-{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER","voz":"$VOZ_VER"}}
+{"target":"$TARGET","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","versions":{"infinito":"$VERSION","node":"$NODE_VER","freellmapi":"$FL_VER","python":"$PY_VER","git":"$GIT_VER","voz":"$VOZ_VER","ia_local":"$IA_VER"}}
 JSON
 cat "$PACK/pack.json"
 

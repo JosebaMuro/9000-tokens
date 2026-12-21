@@ -197,6 +197,22 @@ func (c *Core) generate(ctx context.Context, kind, prompt string) ([]string, str
 			return []string{name}, "Voz local · " + engine, nil
 		}
 	}
+	// 1.16.0: imágenes con la IA local si se ha elegido.
+	if kind == "image" && c.iaMotor("imagen") == "local" {
+		be, err := c.backend(ctx, "imagen", nil)
+		if err != nil {
+			return nil, "", err
+		}
+		img, err := c.aiImage(ctx, nil, prompt, nil)
+		if err != nil {
+			return nil, "", err
+		}
+		name, err := saveFile("imagen", sniffExt(img, ".png"), img)
+		if err != nil {
+			return nil, "", err
+		}
+		return []string{name}, be.Via, nil
+	}
 	base, key := c.endpoint()
 	var path string
 	var body map[string]any
@@ -704,6 +720,9 @@ func (c *Core) Status() Status {
 	}
 	if s.Model == "" {
 		s.Model = "auto"
+	}
+	if c.iaMotor("chat") == "local" {
+		s.Model = c.modelLabel() // «IA local · Qwen2.5 1.5B»
 	}
 	if l := Notices(); len(l) > 0 {
 		s.Notice = &l[len(l)-1]

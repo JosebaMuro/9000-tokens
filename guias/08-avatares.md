@@ -87,6 +87,20 @@ estado: FreeLLMAPI redibuja la misma imagen pensando, creando y celebrando
 «estilo» también la redibuja en ese estilo (anime 3D, pixel art…). Si la IA
 falla en una pose, se usa la imagen original.
 
+**Cuatro opciones y piezas (1.16.0).** «Crear avatar» pide una imagen de
+referencia, una petición o las dos, y enseña **cuatro opciones**: con
+petición las dibuja la IA elegida (FreeLLMAPI o la IA local, la petición va
+tal cual); con solo la imagen, cuatro encuadres hechos en tu equipo. Nada
+cambia hasta que eliges una. El avatar elegido se puede usar al momento y el
+resto de **piezas** (variantes de la imagen, animaciones, modo oscuro, modelo
+3D) se generan en segundo plano, con su estado en el editor y reintento por
+pieza. Los clips sobre verde croma y con transparencia, que solo sirven para
+editar vídeo, se hacen con «Completar para edición». El ZIP exportado lleva
+`manifest.json`, `README.txt` y `SHA256SUMS`, y si falta algo se marca como
+incompleto. TUI: `/avatar opciones RUTA|- [petición]`, `/avatar elegir N`,
+`/avatar piezas ID`, `/avatar reintentar ID [pieza]`, `/avatar completar ID`.
+IA local: `guias/11-ia-local.md`.
+
 ## Dónde se usa
 
 - **GUI**: en Ajustes → Avatares animados creas, importas, exportas (.zip,

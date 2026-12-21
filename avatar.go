@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,7 +23,7 @@ import (
 // avatares, avatarVersion pasa a ser «versión de Infinito + letra»
 // (1.9.0 → 1.9.0.a; en la 1.10.0, si se toca: 1.10.0.a, y otra vez: 1.10.0.b).
 // Si no cambia, se deja igual y el release lleva una copia de la misma app.
-var avatarVersion = "1.15.0.a"
+var avatarVersion = "1.16.0.a"
 
 // Avatares animados al estilo de Meta Muse.
 //
@@ -80,6 +81,14 @@ type Avatar struct {
 	// Original: la imagen entera de la que salió (sin recortar a cuadrado),
 	// para que el modelo 3D tenga las proporciones de la figura completa.
 	Original string `json:"original,omitempty"`
+	// Piezas del paquete y su estado (avatar_flow.go, 1.16.0) y variantes
+	// hechas en local: imágenes alpha/dark/keyed, clips sobre verde croma y
+	// con transparencia, y poses de IA por estado.
+	Pieces []AvatarPiece     `json:"pieces,omitempty"`
+	Images map[string]string `json:"images,omitempty"`
+	Keyed  map[string]string `json:"keyed,omitempty"`
+	RGBA   map[string]string `json:"rgba,omitempty"`
+	Poses  map[string]string `json:"poses,omitempty"`
 }
 
 const avatarFormat = "muse-avatar"
@@ -184,7 +193,18 @@ func RenameAvatar(id, name string) error {
 func (a *Avatar) save() error {
 	a.Format, a.Version, a.Rev = avatarFormat, 1, 0
 	b, _ := json.MarshalIndent(a, "", "  ")
-	return os.WriteFile(filepath.Join(avatarsDir(), a.ID, "avatar.json"), b, 0o644)
+	// Se escribe aparte y se renombra: mientras se generan piezas en segundo
+	// plano la interfaz lee avatar.json a menudo y no debe verlo a medias.
+	p := filepath.Join(avatarsDir(), a.ID, "avatar.json")
+	tmp := p + ".tmp" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func newAvatarID(name string) string {
@@ -213,7 +233,7 @@ func asciiFold(s string) string {
 // ---------- Reconocer los archivos de un paquete ----------
 
 var imageExts = map[string]bool{".webp": true, ".png": true, ".jpg": true, ".jpeg": true, ".gif": true}
-var clipExts = map[string]bool{".mp4": true, ".webm": true, ".m4v": true, ".mov": true, ".gif": true, ".webp": true}
+var clipExts = map[string]bool{".mp4": true, ".apng": true, ".webm": true, ".m4v": true, ".mov": true, ".gif": true, ".webp": true}
 
 // statesFromName reconoce los estados que nombra un archivo: «idle.mp4»,
 // «making-something.mp4», «idle-and-connecting.mp4», «working_dark.mp4»…
@@ -292,6 +312,14 @@ func groupKey(rel string) string {
 func importPack(files []packFile, name string) ([]*Avatar, error) {
 	groups := map[string][]packFile{}
 	var keys []string
+	// Un paquete exportado por Infinito (avatar.json en la raíz) es un solo
+	// avatar aunque tenga subcarpetas (variants/, animations/keyed/…).
+	single := false
+	for _, f := range files {
+		if f.rel == "avatar.json" {
+			single = true
+		}
+	}
 	for _, f := range files {
 		base := path.Base(f.rel)
 		if strings.HasPrefix(base, ".") || strings.Contains(f.rel, "__MACOSX") {
@@ -302,6 +330,9 @@ func importPack(files []packFile, name string) ([]*Avatar, error) {
 			continue
 		}
 		k := groupKey(f.rel)
+		if single {
+			k = ""
+		}
 		if _, ok := groups[k]; !ok {
 			keys = append(keys, k)
 		}
@@ -393,6 +424,30 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 			if validCustomID(cs.ID) && (cs.Clip == "" || byRel[cs.Clip].rel != "") {
 				a.Custom = append(a.Custom, cs)
 			}
+		}
+		keep := func(m map[string]string) map[string]string {
+			var out map[string]string
+			for k, f := range m {
+				if byRel[f].rel != "" {
+					if out == nil {
+						out = map[string]string{}
+					}
+					out[k] = f
+				}
+			}
+			return out
+		}
+		a.Images, a.Keyed, a.RGBA, a.Poses = keep(man.Images), keep(man.Keyed), keep(man.RGBA), keep(man.Poses)
+		// Las piezas que no vienen en el paquete quedan pendientes y se
+		// generan al importarlo (avatar_flow.go).
+		for _, p := range man.Pieces {
+			if p.Status == pieceReady && (p.File == "" || byRel[p.File].rel == "") {
+				p.Status, p.File, p.Tries = pieceWaiting, "", 0
+			}
+			if p.Status == pieceRunning {
+				p.Status = pieceWaiting
+			}
+			a.Pieces = append(a.Pieces, p)
 		}
 	} else {
 		var stills, unnamed []string
@@ -538,8 +593,33 @@ func importGroup(files []packFile, prefix, name string) (*Avatar, error) {
 			}
 		}
 	}
+	// Variantes y poses (1.16.0), con los mismos nombres que al generarlas.
+	for _, m := range []struct {
+		m      map[string]string
+		prefix string
+	}{{a.Images, "variants/avatar-"}, {a.Keyed, "animations/keyed/"}, {a.RGBA, "animations/rgba/"}, {a.Poses, "poses/"}} {
+		for k, src := range m.m {
+			dst := m.prefix + strings.ReplaceAll(k, "_", "-")
+			_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(dst))), 0o755)
+			if m.m[k], err = put(src, dst); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if a.Still == "" {
 		a.Still = firstFrameStill(dir, a)
+	}
+	// Cada pieza apunta al archivo copiado; las que no vienen, pendientes.
+	for i := range a.Pieces {
+		p := &a.Pieces[i]
+		if p.Status == pieceSkipped {
+			continue
+		}
+		if f := pieceFile(a, p.ID); f != "" {
+			p.Status, p.File, p.Error = pieceReady, f, ""
+		} else if p.Status == pieceReady {
+			p.Status, p.File, p.Tries = pieceWaiting, "", 0
+		}
 	}
 	if a.Face == nil || a.Face.Source != "manual" {
 		a.Face, a.FaceChecked = nil, false
@@ -714,56 +794,23 @@ func ImportAvatarFiles(in map[string][]byte, name, hint string) ([]*Avatar, erro
 }
 
 // ExportAvatar guarda el avatar como paquete Muse (.zip) en la carpeta de
-// archivos y devuelve su nombre.
+// archivos y devuelve su nombre. Solo lleva lo que existe de verdad; si
+// faltan piezas el ZIP se llama «…-incompleto.zip» y su manifest.json dice
+// qué falta (avatar_flow.go).
 func ExportAvatar(id string) (string, error) {
 	a, err := LoadAvatar(id)
 	if err != nil {
 		return "", err
 	}
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	add := func(rel string) error {
-		if rel == "" {
-			return nil
-		}
-		p, err := AvatarFile(id, rel)
-		if err != nil {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		w, err := zw.CreateHeader(&zip.FileHeader{Name: rel, Method: zip.Store, Modified: time.Now()})
-		if err != nil {
-			return err
-		}
-		_, err = w.Write(b)
-		return err
-	}
-	seen := map[string]bool{}
-	files := []string{a.Still, a.Model, a.Original}
-	for _, s := range avatarStates {
-		files = append(files, a.States[s], a.Dark[s])
-	}
-	for _, cs := range a.Custom {
-		files = append(files, cs.Clip, cs.Pose)
-	}
-	for _, f := range files {
-		if f != "" && !seen[f] {
-			seen[f] = true
-			if err := add(f); err != nil {
-				return "", err
-			}
-		}
-	}
-	man, _ := json.MarshalIndent(a, "", "  ")
-	w, _ := zw.Create("avatar.json")
-	_, _ = w.Write(man)
-	if err := zw.Close(); err != nil {
+	b, man, err := writePackZip(a)
+	if err != nil {
 		return "", err
 	}
-	return saveFile("avatar-"+a.ID, ".zip", buf.Bytes())
+	name := "avatar-" + a.ID
+	if !man.Complete {
+		name += "-incompleto"
+	}
+	return saveFile(name, ".zip", b)
 }
 
 // ---------- Avatar elegido ----------

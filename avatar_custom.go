@@ -226,12 +226,9 @@ func (c *Core) GenerateCustomState(ctx context.Context, id string, sp CustomStat
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := c.ensureFreeLLMAPI(ctx, o.Progress); err != nil {
-			return nil, nil, err
-		}
 		o.say("La IA está dibujando «" + cs.Name + "»…")
 		srcPNG, _ := pngBytes(squareBase(still, 768))
-		p, err := c.aiEditImage(ctx, srcPNG, customPrompt(*cs)+noEffects)
+		p, err := c.aiEditImage(ctx, srcPNG, customPrompt(*cs)+noEffects, o.Progress)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()

@@ -29,6 +29,19 @@ OIDO=$("$BIN" voz escuchar "$VOZWAV") || { echo "FALLO: voz local (escuchar)"; e
 echo "Whisper ha entendido: $OIDO"
 echo "$OIDO" | grep -qi "mañana" && echo "$OIDO" | grep -qi "pequeño" && echo "$OIDO" | grep -qi "estación" \
   || { echo "FALLO: la voz local no entiende bien las tildes o las eñes"; exit 1; }
+# IA local (1.16.0): los dos motores vienen en el paquete y el modelo de chat
+# más ligero (0,5 GB) se descarga y responde sin FreeLLMAPI.
+IAB="$INFINITO_DATA/runtime/ia-local/bin"
+for e in llama-server sd-server; do
+  ls "$IAB/$e" "$IAB/$e.exe" 2>/dev/null | grep -q . || { echo "FALLO: falta el motor $e"; exit 1; }
+done
+"$BIN" ia
+"$BIN" ia descargar qwen2.5-0.5b || { echo "FALLO: descargar el modelo local"; exit 1; }
+RESP=$("$BIN" ia probar "Saluda en una frase corta.") || { echo "FALLO: chat con la IA local"; exit 1; }
+echo "$RESP"
+# Un modelo de 0,5B puede equivocarse en el contenido: aquí basta con que
+# el motor cargue el modelo y conteste algo.
+echo "$RESP" | grep -q "IA local · Qwen2.5 0.5B (.*): ..*[[:alpha:]]" || { echo "FALLO: la IA local no ha contestado"; exit 1; }
 "$BIN" gui --no-open > "${RUNNER_TEMP:-/tmp}/gui.log" 2>&1 &
 PID=$!
 ok=0

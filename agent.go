@@ -1071,7 +1071,13 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 		if agent {
 			sys = strings.TrimSpace(sys + c.agentPrompt())
 		}
-		base, key := c.endpoint()
+		// FreeLLMAPI o la IA local (ia_local.go), según los ajustes.
+		be, berr := c.backend(ctx, "chat", nil)
+		if berr != nil {
+			c.append(storedMsg{chatMsg: chatMsg{Role: "assistant", Content: berr.Error()}, Kind: "error"})
+			emit(chatEvent{Err: berr})
+			return
+		}
 		var tools []any
 		// Sin tope de pasos por defecto: el agente sigue hasta terminar. Se
 		// puede parar con «Detener» (GUI) o Esc (TUI); además se para solo si
@@ -1082,9 +1088,15 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 			if agent {
 				// Se recalculan en cada paso: create_tool añade herramientas al momento.
 				tools = toolDefs()
+				if be.Local {
+					// Pensando en el uso: un modelo pequeño en el móvil no
+					// puede leer 50 herramientas (≈10 000 tokens) en cada
+					// mensaje; se le dan las básicas del ordenador.
+					tools = toolDefsOnly(localAgentTools...)
+				}
 			}
 			msgs := buildMessages(sys, c.History(), agent)
-			text, route, calls, err := c.oneTurn(ctx, base, key, msgs, tools, emit)
+			text, route, calls, err := c.oneTurn(ctx, be, msgs, tools, emit)
 			if err != nil && len(tools) > 0 && step == 0 && text == "" && ctx.Err() == nil && toolsUnsupported(err) {
 				// El proveedor no acepta herramientas: seguimos sin ellas.
 				tools = nil
@@ -1093,10 +1105,10 @@ func (c *Core) Chat(text string) (<-chan chatEvent, error) {
 				plain := strings.TrimSpace(c.cfg.ChatSystem)
 				c.cfg.mu.RUnlock()
 				msgs = buildMessages(plain, c.History(), false)
-				text, route, calls, err = c.oneTurn(ctx, base, key, msgs, nil, emit)
+				text, route, calls, err = c.oneTurn(ctx, be, msgs, nil, emit)
 			}
-			via := "FreeLLMAPI"
-			if route != "" {
+			via := be.Via
+			if route != "" && !be.Local { // el motor local da la ruta del archivo
 				via += " · " + route
 			}
 			if err != nil {
@@ -1191,9 +1203,12 @@ func toolsUnsupported(err error) bool {
 }
 
 // oneTurn pide una respuesta al modelo y reenvía el texto según llega.
-func (c *Core) oneTurn(ctx context.Context, base, key string, msgs []chatMsg, tools []any, emit func(chatEvent)) (string, string, []toolCall, error) {
+func (c *Core) oneTurn(ctx context.Context, be aiBackend, msgs []chatMsg, tools []any, emit func(chatEvent)) (string, string, []toolCall, error) {
 	mdl, effort := c.requestModel()
-	in := chatStream(ctx, base, key, mdl, effort, msgs, tools...)
+	if be.Local {
+		mdl, effort = be.Model, ""
+	}
+	in := chatStream(ctx, be.Base, be.Key, mdl, effort, msgs, tools...)
 	var sb strings.Builder
 	var calls []toolCall
 	route := ""

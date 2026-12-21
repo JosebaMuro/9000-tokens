@@ -194,3 +194,57 @@ modelos 3D), en el propio equipo y sin IA.
 - **Límites**: sale de una sola imagen, así que los lados y la espalda se
   deducen (no se ven en la foto). Funciona mejor con retratos y personajes
   de frente.
+
+## Crear con cuatro opciones y piezas del paquete (1.16.0)
+
+**Crear avatar** abre un cuadro con tres cosas, todas opcionales salvo que
+tiene que haber al menos una de las dos primeras:
+
+1. **Imagen de referencia**: una foto o un dibujo.
+2. **Petición**: lo que quieres, por ejemplo «Cambia tu avatar a una geisha
+   con kimono rojo, estilo acuarela». Se manda **tal cual**, sin reescribirla.
+3. **Quién dibuja las opciones**: FreeLLMAPI (necesita internet) o la **IA
+   local** (en tu equipo, sin internet; antes hay que descargar su modelo en
+   Ajustes → IA local).
+
+Pulsa **Ver 4 opciones**. Con petición, la IA dibuja cuatro opciones
+distintas; con solo una imagen y sin petición, salen cuatro encuadres hechos
+en tu equipo sin IA (tal cual, primer plano, busto y recortada sobre blanco).
+**Nada cambia hasta que eliges una.** «Otras 4» pide otras cuatro.
+
+Al elegir, el avatar existe ya y **se puede usar desde el primer momento**:
+mientras falte una animación se ve la de reposo o la imagen fija. El resto se
+genera en segundo plano y en el editor aparece **Piezas del paquete** con el
+estado de cada una: *pendiente*, *generando*, *lista*, *fallida* u
+*omitida*.
+
+- Si una pieza falla, se reintenta sola hasta tres veces. Si sigue fallando,
+  pulsa ↻ junto a ella para repetir **solo esa**, o **Reintentar las
+  fallidas**.
+- Se hacen solas las piezas que usa la app: la imagen principal y sus
+  variantes (fondo transparente, modo oscuro y verde croma), las
+  animaciones de cada estado, sus versiones para el **modo oscuro** y el
+  modelo 3D.
+- Los clips **sobre verde croma** y **con transparencia** solo sirven para
+  editar vídeo fuera de Infinito, así que no se hacen solos (en el móvil
+  gastarían batería sin que los veas): pulsa **Completar para edición**.
+- Si cierras la app a medias, sigue donde lo dejó al volver a abrirla.
+
+**Exportar** comprueba qué archivos existen de verdad. Si falta algo, el ZIP
+se llama `avatar-…-incompleto.zip` y su `manifest.json` y `README.txt` dicen
+qué falta. Todos los ZIP llevan `SHA256SUMS` (compruébalo con
+`sha256sum -c SHA256SUMS`) y la app los verifica después de escribirlos. Al
+volver a importar un paquete incompleto, lo que falta se genera solo.
+
+En la TUI: `/avatar opciones RUTA_IMAGEN [petición]` (o `-` en vez de la ruta
+para no usar imagen), `/avatar elegir N [nombre]`, `/avatar piezas ID`,
+`/avatar reintentar ID [pieza]` y `/avatar completar ID`.
+
+## IA local para las imágenes (1.16.0)
+
+En el editor, la tarjeta **IA local** deja elegir quién dibuja: FreeLLMAPI o
+**SD-Turbo** en tu equipo. Pulsa **Descargar** una vez (unos 2 GB). Cada
+opción tarda unos 15-20 segundos en un PC moderno y más en el móvil; hace
+falta unos 3 GB de memoria libre. Si ya tienes un servidor propio compatible
+con la API de OpenAI (por ejemplo LocalAI), pon su dirección en «Servidor
+local propio».
