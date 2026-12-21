@@ -33,7 +33,7 @@ echo "$OIDO" | grep -qi "mañana" && echo "$OIDO" | grep -qi "pequeño" && echo 
 # más ligero (0,5 GB) se descarga y responde sin FreeLLMAPI.
 IAB="$INFINITO_DATA/runtime/ia-local/bin"
 for e in llama-server sd-server; do
-  ls "$IAB/$e" "$IAB/$e.exe" 2>/dev/null | grep -q . || { echo "FALLO: falta el motor $e"; exit 1; }
+  [ -x "$IAB/$e" ] || [ -f "$IAB/$e.exe" ] || { echo "FALLO: falta el motor $e"; exit 1; }
 done
 "$BIN" ia
 "$BIN" ia descargar qwen2.5-0.5b || { echo "FALLO: descargar el modelo local"; exit 1; }
