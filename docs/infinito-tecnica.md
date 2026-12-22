@@ -41,6 +41,7 @@ Versión 1.10.0. Repositorio: `JosebaMuro/9000-tokens`.
 | `screen.go` | Herramienta `screenshot` (navegador por CDP o escritorio) + visión |
 | `history.go` | Historial por proyecto `.infinito/historial.jsonl`, `project_history`, `memory` |
 | `snapshots.go` | Instantáneas por contenido en `.infinito/instantaneas` y deshacer |
+| `visor.go` | Visor de archivos del chat (sección 12) |
 | `gui_computer.go`, `tui_computer.go` | Tarjeta «Ordenador de la IA» y órdenes de la TUI |
 | `voice_local.go`, `cli_voice.go`, `tui_voice.go` | Voz local (1.15.0): Whisper (whisper.cpp) y Piper (sherpa-onnx), grabar y reproducir por sistema, `infinito voz`, órdenes de la TUI |
 
@@ -226,3 +227,29 @@ Cada release adjunta el código fuente de las dos apps, generado con
 y `.zip`, e `infinito-avatares-<avatarVersion>-codigo-fuente.tar.gz` y `.zip`.
 Es el mismo código: Infinito Avatares es el mismo binario con otro nombre
 (o el sabor `avatares` del APK).
+
+## 12. Visor del chat (1.17.0, `visor.go`)
+
+La página del chat tiene tres columnas: `#avCol` (avatar, desde 1000 px),
+`.chatmain` y `#viewer` (fijo desde 1240 px; por debajo, encima del chat).
+`#avStage` es un único elemento que `avPlace()` mueve entre la columna y la
+esquina del chat.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /app/api/view?src=ws\|files&path=…` | Tipo y contenido de un archivo o carpeta (`viewInfo`) |
+| `GET /app/api/view?…&text=1` | Texto de un PDF (WebView de Android, sin visor de PDF) |
+| `POST /app/api/view` `{"paths":[…]}` | Qué rutas existen y en qué sitio; con eso el chat las convierte en enlaces (`vLinks`) |
+| `GET /app/vista/<clave>/<sitio>/<ruta>` | El archivo tal cual, para `<img>`, `<video>` e `<iframe>` |
+
+- `ws` es la carpeta del proyecto y `files` la de Archivos. Las rutas pasan
+  por `insideDir`: no se puede salir de ellas, tampoco con enlaces simbólicos.
+- La clave de `/app/vista/` no es el token de la API y solo lee archivos. Va
+  en la ruta para que una web del proyecto encuentre sus archivos relativos.
+- El HTML se sirve con `sandbox allow-scripts allow-forms` (origen opaco) y
+  `connect-src https:`: no puede leer la app ni llamar a servicios del equipo.
+- `docxHTML` y `textHTML` escapan todo el texto antes de mandarlo.
+- Límites: 512 KB de texto, 64 MB por documento, 500 filas y 60 columnas por
+  hoja, 2000 elementos por carpeta.
+- Android: `onBackPressed` llama a `infinitoBack()`, que cierra el visor, una
+  hoja o un diálogo antes de dejar la app en segundo plano.

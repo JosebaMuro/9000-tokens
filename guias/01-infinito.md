@@ -35,6 +35,9 @@ Desde el chat puedes:
 Todo queda en la pestaña Archivos y en la carpeta Infinito de tu usuario
 (Documentos\Infinito en Windows, Descargas/Infinito en Termux).
 
+En la GUI, pulsa cualquier archivo o carpeta subrayado del chat para verlo a
+la derecha sin descargarlo (en el móvil, a pantalla completa).
+
 ## Sin interfaz
 
     infinito serve          solo FreeLLMAPI, para usar su API (puerto 3001)

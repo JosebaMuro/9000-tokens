@@ -1,52 +1,37 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
-Novedades de la 1.16.0: **IA local para alternar con FreeLLMAPI** y **un
-flujo nuevo para crear avatares**: cuatro opciones, nada cambia hasta que
-eliges, y cada pieza con su estado.
+Novedades de la 1.17.0: **el avatar en grande junto al chat** y **un visor de
+archivos y carpetas** al otro lado, para ver lo que crea la IA sin descargarlo.
 
-**IA local (chat e imágenes sin internet)**, en Infinito (chat e imágenes) y
-en Infinito Avatares (imágenes):
+**Avatar en grande** (GUI de Infinito):
 
-- **Ajustes → IA local**: por separado para el chat y para las imágenes,
-  eliges si responde FreeLLMAPI o un modelo **en tu propio equipo**, sin
-  internet ni cuentas.
-- Modelos que se descargan una vez (con su SHA-256 comprobado y descarga que
-  sigue donde se cortó): **Qwen2.5 1.5B** (chat, predeterminado en el PC),
-  **Qwen2.5 0.5B** (chat, predeterminado en el móvil) y **SD-Turbo** (imágenes
-  de 512×512 en un paso, también a partir de una imagen de referencia).
-- Los motores (llama.cpp y stable-diffusion.cpp) **vienen dentro** de los
-  binarios completos y del APK.
-- Con el chat local la IA usa las herramientas básicas de su ordenador
-  (comandos, archivos, buscar y leer webs), pensadas para un modelo pequeño.
-- **Servidor local propio**: si ya usas Ollama, LM Studio o LocalAI, pon su
-  dirección.
-- TUI: `/ia`. Terminal: `infinito ia` (estado, `descargar`, `probar`…). Guía:
-  `guias/11-ia-local.md`.
+- En pantallas anchas (PC y tabletas en horizontal) el avatar de la IA ocupa
+  la columna izquierda del chat, a toda su altura, con lo que está haciendo
+  (pensando, creando algo, ¡hecho!…). Habla y parpadea ahí, con más detalle.
+- La **✕** lo esconde y el avatar pequeño de arriba lo devuelve. En el móvil
+  sigue en la esquina del chat.
 
-**Crear avatares** (en las dos apps):
+**Visor de archivos** (GUI de Infinito):
 
-- **Crear avatar**: imagen de referencia, petición o las dos. La petición se
-  manda **tal cual**, sin reescribirla.
-- **Cuatro opciones** para elegir: con petición las dibuja la IA que elijas
-  (FreeLLMAPI o la IA local); con solo una imagen, cuatro encuadres hechos en
-  tu equipo sin IA (tal cual, primer plano, busto y recortada sobre blanco).
-  **Nada cambia hasta que eliges una**; «Otras 4» pide más.
-- **Se puede usar desde el primer momento**: mientras falta una animación se
-  ve la de reposo o la imagen fija.
-- **Piezas del paquete** en el editor, cada una *pendiente*, *generando*,
-  *lista*, *fallida* u *omitida*. Si falla, se reintenta sola y puedes
-  **repetir solo esa pieza**. Si cierras la app a medias, sigue al volver.
-- **Variantes hechas en tu equipo, sin IA**: la imagen con fondo
-  transparente, en modo oscuro y sobre verde croma, y las animaciones para el
-  **modo oscuro** (las usa la app al cambiar de tema). Los clips sobre verde
-  croma y con transparencia (WebM con alfa), que solo sirven para editar
-  vídeo, se hacen al pulsar **Completar para edición**.
-- **Exportar comprueba lo que existe de verdad**: el ZIP lleva
-  `manifest.json` (cada pieza con su estado, tamaño y SHA-256), `README.txt` y
-  `SHA256SUMS`, se verifica después de escribirlo y, si falta algo, se llama
-  `…-incompleto.zip` y dice qué falta. Al volver a importarlo, lo que falta se
-  genera solo.
-- TUI: `/avatar opciones RUTA|- [petición]`, `/avatar elegir N [nombre]`,
-  `/avatar piezas ID`, `/avatar reintentar ID [pieza]`, `/avatar completar ID`.
+- Los archivos y carpetas que salen en el chat (en las respuestas, en los
+  pasos de la IA y en las imágenes creadas) **son enlaces**: al pulsarlos se
+  abren a la derecha, al lado de la conversación.
+- Enseña carpetas, imágenes, vídeo, audio, PDF, Word, Excel, CSV, PowerPoint y
+  OpenDocument (su texto), EPUB, Markdown, código con colores, páginas web en
+  marcha, ZIP (lo que llevan dentro) y modelos GLB como los de los avatares.
+- Se mueve entre la carpeta del **proyecto** y la de **Archivos**, con botón
+  Atrás. Se puede ampliar, cambiar de ancho arrastrando el borde y descargar.
+- Si la IA cambia lo que tienes abierto, se actualiza solo.
+- Las páginas web que crea la IA se ven en una caja: no pueden tocar Infinito
+  ni tus claves.
+- En el móvil el visor ocupa toda la pantalla; el botón Atrás de Android
+  vuelve al chat. También se abre desde **+ → Ver archivos**. En la app de
+  Android los PDF se ven como texto, sin su diseño.
 
-- **Versiones**: Infinito **1.16.0** e Infinito Avatares **1.16.0.a**.
+**Además**:
+
+- El chat muestra bien las **tablas**, las citas y las líneas de separación.
+- La IA lee mejor los PDF: respeta los saltos de línea y los espacios.
+
+- **Versiones**: Infinito **1.17.0**. Infinito Avatares no cambia y se adjunta
+  la misma, **1.16.0.a**.

@@ -71,7 +71,32 @@ En la TUI los mismos botones están abajo y hay comandos: `/imagen`, `/video`,
 `/proyecto`, `/agente`, `/tareas`, `/avatar`, `/deshacer`, `/instantaneas`,
 `/procesos`, `/aislamiento`, `/entornos`, `/memoria`, `/historial`… Escribe `/ayuda` para verlos.
 
+### Ver archivos junto al chat (1.17.0)
+
+En la GUI, los archivos y carpetas que aparecen en la conversación están
+**subrayados**: púlsalos y se abren en el visor de la derecha, sin
+descargarlos. Vale para las respuestas, los pasos de la IA («Escribir
+web/index.html») y las imágenes, audios y vídeos creados.
+
+- **Qué enseña**: carpetas, imágenes, vídeo, audio, PDF, Word, Excel, CSV,
+  Markdown, código, páginas web en marcha, ZIP y modelos GLB como los de los
+  avatares. De PowerPoint, OpenDocument, EPUB y RTF, su texto.
+- **Proyecto / Archivos**: cambia entre la carpeta de trabajo del proyecto y
+  la carpeta donde guarda el chat.
+- **Botones**: atrás, ver el código (páginas web y Markdown), copiar,
+  descargar, ampliar y cerrar. El icono de carpeta de arriba lo abre y lo
+  cierra; arrastra el borde izquierdo para cambiar el ancho.
+- **Móvil**: ocupa toda la pantalla; se abre al pulsar un archivo o con
+  **+ → Ver archivos**, y Atrás vuelve al chat. En la app de Android los PDF
+  se ven como texto.
+- Los archivos muy largos se cortan en el visor; descárgalos para verlos
+  enteros.
+
 ## 4. Avatares animados
+
+Desde la 1.17.0, en pantallas anchas (1000 píxeles o más) el avatar de la IA
+se ve **en grande a la izquierda del chat**. La ✕ lo esconde y el avatar
+pequeño de arriba lo devuelve. En pantallas estrechas va en la esquina.
 
 La IA (y tú) podéis tener un avatar animado al estilo de Meta Muse, que cambia
 según lo que hace la IA: despertando, en reposo, pensando, creando algo,
