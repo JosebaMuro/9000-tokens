@@ -351,6 +351,8 @@ func (m *model) chatCommand(cmd string) tea.Cmd {
 		return m.newChat()
 	case "/avatar", "/avatares", "/avatars":
 		return m.avatarCommand(rest)
+	case "/ia", "/ialocal", "/ia-local", "/local":
+		m.setFlash(iaLocalCommand(m.core, rest))
 	case "/archivos", "/files":
 		return m.switchTab(tabFiles)
 	case "/proyecto", "/project", "/proyectos", "/projects":

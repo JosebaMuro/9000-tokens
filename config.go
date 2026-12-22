@@ -70,6 +70,15 @@ type Config struct {
 	SandboxImage string `json:"aislamiento_imagen,omitempty"`
 	// SnapshotsOff: no guardar instantáneas antes de los cambios de la IA.
 	SnapshotsOff bool `json:"instantaneas_no,omitempty"`
+	// IA local (1.16.0): IAChat e IAImage = "" (FreeLLMAPI) o "local" (modelos
+	// del equipo, ia_local.go). IALocalURL: servidor local propio compatible
+	// con la API de OpenAI (Ollama, LM Studio…) en lugar de los motores incluidos.
+	IAChat            string `json:"ia_chat,omitempty"`
+	IAImage           string `json:"ia_imagen,omitempty"`
+	IALocalChatModel  string `json:"ia_local_modelo_chat,omitempty"`
+	IALocalImageModel string `json:"ia_local_modelo_imagen,omitempty"`
+	IALocalURL        string `json:"ia_local_url,omitempty"`
+	IALocalURLModel   string `json:"ia_local_url_modelo,omitempty"`
 
 	mu   sync.RWMutex
 	path string

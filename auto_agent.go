@@ -59,6 +59,25 @@ type loopResult struct {
 	Steps []string // títulos de los pasos, con ✗ si fallaron
 }
 
+// localAgentTools: las herramientas que se dan a un modelo local pequeño.
+var localAgentTools = []string{"run_command", "read_file", "write_file", "edit_file", "list_files", "web_search", "fetch_url", "generate_image"}
+
+// toolDefsOnly son solo las herramientas indicadas.
+func toolDefsOnly(names ...string) []any {
+	var out []any
+	for _, d := range toolDefs() {
+		m, _ := d.(map[string]any)
+		f, _ := m["function"].(map[string]any)
+		name, _ := f["name"].(string)
+		for _, s := range names {
+			if s == name {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
 // toolDefsExcept son las herramientas menos las indicadas.
 func toolDefsExcept(skip ...string) []any {
 	var out []any
@@ -96,13 +115,20 @@ func (c *Core) agentLoop(ctx context.Context, msgs []chatMsg, skip []string, max
 		t.Title = titlePrefix + t.Title
 		emit(chatEvent{Tool: &t})
 	}
-	base, key := c.endpoint()
+	be, err := c.backend(ctx, "chat", nil)
+	if err != nil {
+		return res, err
+	}
 	lastSig, repeats := "", 0
 	for step := 0; maxSteps <= 0 || step < maxSteps; step++ {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		text, _, calls, err := c.oneTurn(ctx, base, key, msgs, toolDefsExcept(skip...), func(chatEvent) {})
+		tools := toolDefsExcept(skip...)
+		if be.Local {
+			tools = toolDefsOnly(localAgentTools...)
+		}
+		text, _, calls, err := c.oneTurn(ctx, be, msgs, tools, func(chatEvent) {})
 		if err != nil {
 			res.Final = strings.TrimSpace(text)
 			return res, err

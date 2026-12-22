@@ -355,6 +355,7 @@ func (a *AppManager) Stop(id string) {
 }
 
 func (a *AppManager) StopAll() {
+	stopLocalAI()
 	for _, id := range []string{"freellmapi"} {
 		a.Stop(id)
 	}

@@ -285,3 +285,53 @@ el dedo. En Android `mimeOf` da `model/gltf-binary` al guardarlo.
 Prueba: `TestAvatarGLB` (cabecera y trozos, vistas dentro del búfer,
 índices válidos, sólido cerrado, texturas y materiales, y medidas de una
 cabeza humana apoyada en el suelo).
+
+## Flujo con candidatas y piezas (1.16.0, `avatar_flow.go`)
+
+1. `AvatarCandidates(ref, prompt)`: con `prompt`, 4 llamadas a `aiImage`
+   (motor elegido: FreeLLMAPI o IA local, `ia_local.go`) con la petición sin
+   tocar; con referencia va por `/images/edits` (multipart, API de OpenAI)
+   en los motores locales y por `/images/generations` con el campo `image`
+   en FreeLLMAPI. Sin `prompt` (o si la IA no responde y hay referencia),
+   `localCandidates`: tal cual, primer plano y busto (cara de pigo pasada a
+   píxeles del original, recorte que no sale de la imagen) y recortada sobre
+   blanco (`figureMask`). Se guardan en `<config>/avatares-candidatas/<id>/`
+   (`candidatas.json`, `1..4.png`, `referencia`), se borran al elegir o a las
+   24 h. Nada toca la configuración hasta `ChooseCandidate`.
+2. `ChooseCandidate` → `newAvatarBase`: `avatar.png`, `original`, cara y la
+   lista `pieces` (`piecePlan`). Tarda menos de un segundo; el avatar ya se
+   puede usar (la GUI cae a la imagen fija si falta un clip).
+3. `StartPieces` → `runPieces` en segundo plano, una pieza cada vez, por
+   orden de utilidad: `image:alpha|dark|keyed`, `clip:idle`, `pose:*` (si se
+   pidieron poses de IA), el resto de `clip:*`, `dark:*`, `model3d`. Cada
+   cambio de estado se guarda con `updateAvatar` (cerrojo por avatar y
+   `avatar.json` escrito aparte y renombrado), así la GUI lo ve al momento.
+   Fallo → reintento automático (`pieceAutoTries` = 3, pausa creciente);
+   después queda `fallida` y `RetryPiece(id, pieza)` la vuelve a poner en
+   cola (vacío = todas las fallidas y omitidas). Una pose nueva pone en cola
+   los clips de su estado. `resumePieces` retoma al abrir la GUI.
+4. `keyed:*` y `rgba:*` nacen `omitida` con motivo `onDemand`: la app no los
+   reproduce y en el móvil gastan batería; `CompleteForEditing` los genera.
+5. Variantes sin IA: `cutout` (personaje con alfa premultiplicado),
+   `composeOver` (sobre `darkBG` #121316 o `keyedBG` #00B140) y
+   `renderLayerClip`/`warpLayer` (los mismos movimientos de cara y cuerpo que
+   `renderClip`, solo el personaje). `rgba`: WebM VP9 `yuva420p` si ffmpeg
+   tiene libvpx-vp9, si no APNG.
+6. Exportar (`writePackZip`): solo archivos que existen (`packEntries`),
+   `avatar.json`, `manifest.json` (`complete`, `missing`, `editing_variants`,
+   `omitted`, cada pieza con tamaño y SHA-256), `README.txt` y `SHA256SUMS`;
+   `verifyPackZip` reabre el ZIP y comprueba cada suma antes de guardarlo.
+   Incompleto → `avatar-<id>-incompleto.zip`. Importar un paquete con
+   `avatar.json` en la raíz lo trata como un solo avatar (aunque tenga
+   subcarpetas) y deja pendientes las piezas que falten.
+
+Nuevos campos de `avatar.json`: `pieces`, `images`, `keyed`, `rgba`, `poses`.
+API: `/app/upload/avatar` con `mode=candidates` (+`prompt`), `GET
+/app/avatar-cand/<id>/<n>`, `avatar` con `what` = `choose` (id, kind = n,
+name, who, answer=ia), `retry` (kind = pieza o vacío), `complete`;
+`avatars` devuelve `running` (avatares con piezas en marcha).
+Pruebas: `avatar_flow_test.go` (candidatas, piezas, reintentos, manifiesto
+incompleto y verificación, IA local simulada con un servidor OpenAI que
+comprueba que la petición llega sin cambios, descarga con reanudación y
+SHA-256) e `ia_local_e2e_test.go` (motores y modelos de verdad, con
+`INFINITO_IA_LOCAL_E2E`).

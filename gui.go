@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -80,6 +81,7 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))
 	mux.HandleFunc("/app/avatar-body/", g.auth(g.serveAvatarBody))
 	mux.HandleFunc("/app/upload/avatar", g.auth(g.uploadAvatar))
+	mux.HandleFunc("/app/avatar-cand/", g.auth(g.serveCandidate))
 	mux.HandleFunc("/app/voz/escuchar", g.auth(g.listen))
 	g.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = g.srv.Serve(ln) }()
@@ -205,24 +207,25 @@ type settingsJSON struct {
 func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 	what := strings.TrimPrefix(r.URL.Path, "/app/api/")
 	var in struct {
-		Text   string        `json:"text"`
-		Kind   string        `json:"kind"`
-		Prompt string        `json:"prompt"`
-		Idx    *int          `json:"idx"`
-		Name   string        `json:"name"`
-		Model  string        `json:"model"`
-		Level  string        `json:"level"`
-		What   string        `json:"what"`
-		Set    *settingsJSON `json:"settings"`
-		ID     string        `json:"id"`
-		Answer string        `json:"answer"`
-		Files  bool          `json:"files"`
-		Path   string        `json:"path"`
-		Who    string        `json:"who"`
-		On     *bool         `json:"on"`
-		Face   *FaceMarks    `json:"face"`
-		Motor  string        `json:"motor"`
-		Idioma string        `json:"idioma"`
+		Text   string           `json:"text"`
+		Kind   string           `json:"kind"`
+		Prompt string           `json:"prompt"`
+		Idx    *int             `json:"idx"`
+		Name   string           `json:"name"`
+		Model  string           `json:"model"`
+		Level  string           `json:"level"`
+		What   string           `json:"what"`
+		Set    *settingsJSON    `json:"settings"`
+		ID     string           `json:"id"`
+		Answer string           `json:"answer"`
+		Files  bool             `json:"files"`
+		Path   string           `json:"path"`
+		Who    string           `json:"who"`
+		On     *bool            `json:"on"`
+		Face   *FaceMarks       `json:"face"`
+		Motor  string           `json:"motor"`
+		Idioma string           `json:"idioma"`
+		IA     *IALocalSettings `json:"ia"`
 		Custom *struct {
 			ID          string   `json:"id"`
 			Name        string   `json:"name"`
@@ -309,6 +312,26 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, c.VoiceInfo())
+	case "ialocal":
+		// IA local (1.16.0): info, set, download, cancel, delete.
+		var err error
+		switch in.What {
+		case "set":
+			if in.IA != nil {
+				err = c.SetIALocal(*in.IA)
+			}
+		case "download":
+			err = DownloadLocalModel(in.ID)
+		case "cancel":
+			CancelLocalDownload(in.ID)
+		case "delete":
+			err = DeleteLocalModel(in.ID)
+		}
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, c.IALocalInfo())
 	case "speak":
 		data, ct, err := c.Speak(r.Context(), in.Text)
 		if err != nil {
@@ -370,6 +393,24 @@ func (g *GUIServer) api(w http.ResponseWriter, r *http.Request) {
 			}
 		case "delcustom":
 			err = RemoveCustomState(in.ID, in.Kind)
+		case "choose":
+			// Elegir una de las candidatas (in.ID = las candidatas, in.Kind = 1..4).
+			n, _ := strconv.Atoi(in.Kind)
+			var a *Avatar
+			if a, err = c.ChooseCandidate(in.ID, n, AvatarCreateOpts{Name: in.Name, Format: in.Level, AI: in.Answer == "ia"}); err == nil {
+				if in.Who != "" {
+					_ = c.UseAvatar(a.ID, in.Who)
+				}
+				res := avatarsJSON(c)
+				res["created"] = []*Avatar{a}
+				writeJSON(w, res)
+				return
+			}
+		case "retry":
+			// Repetir una pieza (in.Kind) o todas las fallidas (vacío).
+			err = c.RetryPiece(in.ID, in.Kind)
+		case "complete":
+			err = c.CompleteForEditing(in.ID)
 		case "delete":
 			if err = DeleteAvatar(in.ID); err == nil {
 				if b, u := c.avatarIDs(); b == in.ID || u == in.ID {
@@ -673,11 +714,23 @@ func (g *GUIServer) chat(w http.ResponseWriter, r *http.Request, text string) {
 
 // ---------- Avatares ----------
 
+var resumeOnce sync.Once
+
 func avatarsJSON(c *Core) map[string]any {
+	if c != nil {
+		// Si se cerró Infinito con piezas a medias, se retoman.
+		resumeOnce.Do(func() { go c.resumePieces() })
+	}
+	running := map[string]bool{}
+	for _, a := range ListAvatars() {
+		if PiecesRunning(a.ID) {
+			running[a.ID] = true
+		}
+	}
 	b, u := c.avatarIDs()
 	on, voice := c.AvatarVoice()
 	return map[string]any{"avatars": ListAvatars(), "bot": b, "user": u, "ffmpeg": ffmpegPath() != "" || (c != nil && c.runtimePending()), "states": avatarStates, "fallback": avatarFallback, "motions": customMotionList(), "kinds": customKinds,
-		"voice": map[string]any{"on": on, "name": voice, "voices": avatarVoices}}
+		"voice": map[string]any{"on": on, "name": voice, "voices": avatarVoices}, "running": running, "ia_imagen": c.iaMotor("imagen")}
 }
 
 // serveAvatar sirve /app/avatars/<id>/<archivo>.
@@ -726,6 +779,20 @@ func (g *GUIServer) serveAvatarBody(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
+// serveCandidate sirve /app/avatar-cand/<candidatas>/<n>.
+func (g *GUIServer) serveCandidate(w http.ResponseWriter, r *http.Request) {
+	id, ns, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/app/avatar-cand/"), "/")
+	n, _ := strconv.Atoi(strings.TrimSuffix(ns, ".png"))
+	p, err := CandidateFile(id, n)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	http.ServeFile(w, r, p)
+}
+
 // uploadAvatar recibe archivos (multipart) para importar un paquete o crear un
 // avatar desde una imagen: mode=import|create, name, ai=1, style, format.
 func (g *GUIServer) uploadAvatar(w http.ResponseWriter, r *http.Request) {
@@ -759,6 +826,20 @@ func (g *GUIServer) uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		}
 		files[fh.Filename] = b
 		order = append(order, fh.Filename)
+	}
+	if r.FormValue("mode") == "candidates" {
+		// Cuatro candidatas desde una imagen, una petición o las dos (1.16.0).
+		var ref []byte
+		if len(order) > 0 {
+			ref = files[order[0]]
+		}
+		set, err := g.core.AvatarCandidates(r.Context(), ref, r.FormValue("prompt"), nil)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, set)
+		return
 	}
 	if len(files) == 0 {
 		writeErr(w, errors.New("no has elegido archivos"))

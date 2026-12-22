@@ -71,7 +71,32 @@ En la TUI los mismos botones están abajo y hay comandos: `/imagen`, `/video`,
 `/proyecto`, `/agente`, `/tareas`, `/avatar`, `/deshacer`, `/instantaneas`,
 `/procesos`, `/aislamiento`, `/entornos`, `/memoria`, `/historial`… Escribe `/ayuda` para verlos.
 
+### Ver archivos junto al chat (1.17.0)
+
+En la GUI, los archivos y carpetas que aparecen en la conversación están
+**subrayados**: púlsalos y se abren en el visor de la derecha, sin
+descargarlos. Vale para las respuestas, los pasos de la IA («Escribir
+web/index.html») y las imágenes, audios y vídeos creados.
+
+- **Qué enseña**: carpetas, imágenes, vídeo, audio, PDF, Word, Excel, CSV,
+  Markdown, código, páginas web en marcha, ZIP y modelos GLB como los de los
+  avatares. De PowerPoint, OpenDocument, EPUB y RTF, su texto.
+- **Proyecto / Archivos**: cambia entre la carpeta de trabajo del proyecto y
+  la carpeta donde guarda el chat.
+- **Botones**: atrás, ver el código (páginas web y Markdown), copiar,
+  descargar, ampliar y cerrar. El icono de carpeta de arriba lo abre y lo
+  cierra; arrastra el borde izquierdo para cambiar el ancho.
+- **Móvil**: ocupa toda la pantalla; se abre al pulsar un archivo o con
+  **+ → Ver archivos**, y Atrás vuelve al chat. En la app de Android los PDF
+  se ven como texto.
+- Los archivos muy largos se cortan en el visor; descárgalos para verlos
+  enteros.
+
 ## 4. Avatares animados
+
+Desde la 1.17.0, en pantallas anchas (1000 píxeles o más) el avatar de la IA
+se ve **en grande a la izquierda del chat**. La ✕ lo esconde y el avatar
+pequeño de arriba lo devuelve. En pantallas estrechas va en la esquina.
 
 La IA (y tú) podéis tener un avatar animado al estilo de Meta Muse, que cambia
 según lo que hace la IA: despertando, en reposo, pensando, creando algo,
@@ -104,6 +129,31 @@ lo que dices y una voz Piper en español lee las respuestas.
 
 Guía completa: `guias/10-voz-local.md`.
 
+### IA local: chat e imágenes sin internet (1.16.0)
+
+En **Ajustes → IA local** eliges, por separado para el **chat** y para las
+**imágenes**, si responde FreeLLMAPI o un modelo que funciona **en tu
+equipo**, sin internet ni cuentas:
+
+| Modelo | Para | Descarga | Memoria |
+| --- | --- | --- | --- |
+| Qwen2.5 1.5B | chat (predeterminado en el PC) | 1,1 GB | unos 2 GB |
+| Qwen2.5 0.5B | chat (predeterminado en el móvil) | 0,5 GB | menos de 1 GB |
+| SD-Turbo + TAESD | imágenes, opciones de avatar y poses | 2 GB | unos 3 GB |
+
+- Pulsa **Descargar** una vez (se puede cancelar y sigue donde lo dejó).
+- Con el chat local, la IA tiene las herramientas básicas de su ordenador
+  (comandos, archivos, buscar y leer webs): un modelo pequeño no puede con
+  las 50 de FreeLLMAPI. Para tareas largas o difíciles, FreeLLMAPI responde
+  mejor.
+- **Servidor local propio**: si ya usas Ollama, LM Studio o LocalAI, pon su
+  dirección (por ejemplo `http://127.0.0.1:11434/v1`) y el modelo.
+- En la TUI: `/ia` (estado), `/ia chat local`, `/ia imagen local`,
+  `/ia descargar qwen2.5-0.5b`. En la terminal: `infinito ia …` e
+  `infinito ia probar`.
+
+Guía completa: `guias/11-ia-local.md`.
+
 ## 5. Dónde se guarda todo
 
 | Qué | Dónde |
@@ -113,6 +163,7 @@ Guía completa: `guias/10-voz-local.md`.
 | Configuración, avatares, tareas | `infinito config` dice la ruta (`~/.config/infinito`, `%AppData%\infinito`) |
 | FreeLLMAPI y Node.js | `~/.infinito` (`%LOCALAPPDATA%\infinito`) |
 | Voz local (Whisper, Piper) | `~/.infinito/runtime/voz`; tus modelos, en `voz/` de la configuración |
+| IA local | motores en `~/.infinito/runtime/ia-local`; modelos descargados en `ia-local/modelos` de la configuración |
 
 ## 6. Problemas frecuentes
 
