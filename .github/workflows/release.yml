@@ -202,7 +202,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Quitar archivos de prueba
-        run: rm -f dist/*.png dist/*.txt dist/*.xml && cp docs/*.md dist/
+        run: rm -f dist/*.png dist/*.txt dist/*.xml dist/whisper-cli && cp docs/*.md dist/
       - name: Código fuente de las dos apps
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
