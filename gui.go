@@ -26,7 +26,9 @@ type GUIServer struct {
 	cfg   *Config
 	core  *Core
 	token string
-	srv   *http.Server
+	// viewKey abre /app/vista/ (visor.go): solo lectura de archivos.
+	viewKey string
+	srv     *http.Server
 	// Editor: solo el editor de avatares («infinito avatares», APK de avatares).
 	Editor bool
 	// Port: puerto propio (0 = el de la configuración).
@@ -45,7 +47,7 @@ func NewGUIServer(cfg *Config, core *Core) *GUIServer {
 	if tok == "" {
 		tok = randHex(16)
 	}
-	return &GUIServer{cfg: cfg, core: core, token: tok}
+	return &GUIServer{cfg: cfg, core: core, token: tok, viewKey: randHex(16)}
 }
 
 // Start escucha en 127.0.0.1 y devuelve la URL que hay que abrir.
@@ -71,6 +73,8 @@ func (g *GUIServer) Start() (string, error) {
 	mux.HandleFunc("/app/", g.index)
 	mux.HandleFunc("/app/files/", g.auth(g.serveFile))
 	mux.HandleFunc("/app/ws/", g.auth(g.serveWS))
+	mux.HandleFunc("/app/vista/", g.serveView)
+	mux.HandleFunc("/app/api/view", g.auth(g.viewAPI))
 	mux.HandleFunc("/app/api/computer", g.auth(g.computerAPI))
 	mux.HandleFunc("/app/api/", g.auth(g.api))
 	mux.HandleFunc("/app/avatars/", g.auth(g.serveAvatar))

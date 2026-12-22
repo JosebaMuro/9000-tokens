@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -85,7 +86,13 @@ func documentText(p string) (string, error) {
 	return string(b), nil
 }
 
-func pdfText(p string) (string, error) {
+func pdfText(p string) (text string, err error) {
+	// La librería puede entrar en pánico con archivos dañados o protegidos.
+	defer func() {
+		if r := recover(); r != nil {
+			text, err = "", fmt.Errorf("el PDF está dañado o protegido")
+		}
+	}()
 	f, r, err := pdf.Open(p)
 	if err != nil {
 		return "", err
@@ -98,24 +105,45 @@ func pdfText(p string) (string, error) {
 		if pg.V.IsNull() {
 			continue
 		}
-		rows, err := pg.GetTextByRow()
-		if err != nil {
-			continue
-		}
-		fmt.Fprintf(&sb, "\n--- Página %d ---\n", i)
-		for _, row := range rows {
-			var line []string
-			for _, w := range row.Content {
-				line = append(line, w.S)
-			}
-			sb.WriteString(strings.Join(line, "") + "\n")
-		}
+		fmt.Fprintf(&sb, "\n--- Página %d ---\n%s\n", i, pdfLines(pg.Content().Text))
 		if sb.Len() > docMaxChars*4 {
 			fmt.Fprintf(&sb, "\n… (quedan %d páginas)\n", n-i)
 			break
 		}
 	}
 	return sb.String(), nil
+}
+
+// pdfLines junta las letras de una página según su sitio: otra altura es otra
+// línea y un hueco a lo ancho es un espacio.
+func pdfLines(l []pdf.Text) string {
+	var sb strings.Builder
+	space := true
+	n := 0 // letras del trozo (hay PDF que dan la misma X a todo el trozo)
+	for i, t := range l {
+		if i > 0 {
+			p := l[i-1]
+			size := math.Max(math.Max(p.FontSize, t.FontSize), 4)
+			end := p.X + p.W
+			if p.W == 0 {
+				end = p.X + float64(n)*size*0.6
+			}
+			switch {
+			case math.Abs(t.Y-p.Y) > size*0.5:
+				sb.WriteByte('\n')
+				space, n = true, 0
+			case t.X != p.X:
+				if gap := t.X - end; !space && (gap > size*0.18 || t.X < p.X-size) {
+					sb.WriteByte(' ')
+				}
+				n = 0
+			}
+		}
+		n++
+		sb.WriteString(t.S)
+		space = strings.HasSuffix(t.S, " ")
+	}
+	return sb.String()
 }
 
 // xmlText saca el texto de un XML de Office: un salto por cada párrafo.

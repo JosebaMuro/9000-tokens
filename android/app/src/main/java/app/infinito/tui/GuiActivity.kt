@@ -262,8 +262,11 @@ class GuiActivity : Activity(), ServiceConnection {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // La GUI es una sola página: Atrás deja la app en segundo plano.
-        moveTaskToBack(true)
+        // La GUI es una sola página: Atrás cierra lo que tape el chat (visor,
+        // hoja o diálogo) y, si no hay nada, deja la app en segundo plano.
+        web.evaluateJavascript("!!(window.infinitoBack&&infinitoBack())") { r ->
+            if (r != "true") moveTaskToBack(true)
+        }
     }
 
     /** Funciones que la página puede llamar como window.Android.*. */
