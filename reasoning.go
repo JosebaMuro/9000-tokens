@@ -86,6 +86,14 @@ func (c *Core) requestModel() (model, effort string) {
 
 // modelLabel es el texto corto del modelo para la interfaz.
 func (c *Core) modelLabel() string {
+	if c.iaMotor("chat") == "local" {
+		if u, mdl := c.ownServer(); u != "" {
+			return "IA local · " + orDash(mdl)
+		}
+		if m := findLocalModel(c.localModelID("chat")); m != nil {
+			return "IA local · " + m.Name
+		}
+	}
 	m := c.model()
 	if isAutoModel(m) {
 		return "auto · " + c.Reasoning()

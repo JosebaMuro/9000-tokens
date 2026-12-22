@@ -10,6 +10,7 @@ import (
 	"image/gif"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,8 +25,29 @@ import (
 
 type avTickMsg time.Time
 type avatarDoneMsg struct {
-	text string
-	err  error
+	text  string
+	err   error
+	cands string // candidatas nuevas (/avatar opciones)
+}
+
+// piecesText: el estado de cada pieza de un avatar, para la TUI y la CLI.
+func piecesText(a *Avatar) string {
+	if len(a.Pieces) == 0 {
+		a.Pieces = planForExisting(a)
+	}
+	done, total := a.PiecesDone()
+	var b strings.Builder
+	fmt.Fprintf(&b, "Piezas de %s: %d de %d listas", a.ID, done, total)
+	if PiecesRunning(a.ID) {
+		b.WriteString(" · generando…")
+	}
+	for _, p := range a.Pieces {
+		fmt.Fprintf(&b, "\n  %-10s %-14s %s", p.Status, p.ID, p.Label)
+		if p.Error != "" && p.Status != pieceReady {
+			b.WriteString(" (" + p.Error + ")")
+		}
+	}
+	return b.String()
 }
 
 const avCols, avRows = 16, 8 // 16×16 píxeles con «▀»
@@ -222,7 +244,7 @@ func avTick() tea.Cmd {
 
 // ---------- /avatar ----------
 
-const avatarHelp = "/avatar: lista · /avatar crear RUTA_IMAGEN [nombre] [ia] [estilo TEXTO] · /avatar importar RUTA(.zip/carpeta) · /avatar usar ID [ia|yo] · /avatar quitar [ia|yo] · /avatar exportar ID · /avatar 3d ID [rehacer] · /avatar borrar ID · /avatar grande"
+const avatarHelp = "/avatar: lista · /avatar opciones RUTA_IMAGEN|- [petición] (4 opciones, nada cambia hasta elegir) · /avatar elegir N [nombre] · /avatar piezas ID · /avatar reintentar ID [pieza] · /avatar completar ID (clips para editar vídeo) · /avatar crear RUTA_IMAGEN [nombre] [ia] [estilo TEXTO] · /avatar importar RUTA(.zip/carpeta) · /avatar usar ID [ia|yo] · /avatar quitar [ia|yo] · /avatar exportar ID · /avatar 3d ID [rehacer] · /avatar borrar ID · /avatar grande"
 
 // splitArgs separa por espacios respetando "comillas".
 func splitArgs(s string) []string {
@@ -415,6 +437,97 @@ func (m *model) avatarCommand(rest string) tea.Cmd {
 			m.setFlash(err.Error())
 		} else {
 			m.setFlash("Modelo 3D (GLB con textura): " + filepath.Join(filesDir(), n))
+		}
+	case "opciones", "candidatas", "options":
+		// Referencia (o «-» sin imagen) y petición tal cual: 4 candidatas.
+		if !need("la ruta de la imagen (o - sin imagen) y la petición") {
+			return nil
+		}
+		var ref []byte
+		if args[0] != "-" {
+			b, err := os.ReadFile(expandHome(args[0]))
+			if err != nil {
+				m.setFlash(err.Error())
+				return nil
+			}
+			ref = b
+		}
+		// La petición, tal cual la escribió (sin partirla por espacios).
+		prompt := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), f[0]))
+		prompt = strings.TrimSpace(strings.TrimPrefix(prompt, args[0]))
+		prompt = strings.Trim(prompt, "\"")
+		if prompt == "" {
+			m.setFlash("Preparando 4 encuadres de la imagen en tu equipo…")
+		} else {
+			m.setFlash("Dibujando 4 opciones (" + c.iaMotor("imagen") + ")… puede tardar unos minutos")
+		}
+		return func() tea.Msg {
+			set, err := c.AvatarCandidates(context.Background(), ref, prompt, nil)
+			if err != nil {
+				return avatarDoneMsg{err: err}
+			}
+			lines := []string{"Opciones (" + set.Via + "). Nada cambia hasta que elijas con /avatar elegir N [nombre]:"}
+			for i := range set.Files {
+				p, _ := CandidateFile(set.ID, i+1)
+				lines = append(lines, fmt.Sprintf("  %d. %s · %s", i+1, set.Labels[i], p))
+			}
+			lines = append(lines, set.Notes...)
+			return avatarDoneMsg{text: strings.Join(lines, "\n"), cands: set.ID}
+		}
+	case "elegir", "choose", "usar-opcion":
+		if !need("el número de la opción") {
+			return nil
+		}
+		n, err := strconv.Atoi(args[0])
+		if err != nil || m.avCands == "" {
+			m.setFlash("Primero pide opciones con /avatar opciones; luego /avatar elegir 1..4")
+			return nil
+		}
+		a, err := c.ChooseCandidate(m.avCands, n, AvatarCreateOpts{Name: strings.Join(args[1:], " ")})
+		if err != nil {
+			m.setFlash(err.Error())
+			return nil
+		}
+		m.avCands = ""
+		if bot, _ := c.avatarIDs(); bot == "" {
+			_ = c.UseAvatar(a.ID, "bot")
+		}
+		m.avCache = nil
+		m.setFlash(fmt.Sprintf("Elegida la opción %d: avatar «%s» (%s). Ya se puede usar; el resto se genera en segundo plano (/avatar piezas %s)", n, a.Name, a.ID, a.ID))
+		return m.avTickCmd()
+	case "piezas", "pieces", "estado":
+		if !need("el ID del avatar") {
+			return nil
+		}
+		a, err := LoadAvatar(args[0])
+		if err != nil {
+			m.setFlash(err.Error())
+			return nil
+		}
+		m.setFlash(piecesText(a))
+	case "reintentar", "retry", "repetir":
+		if !need("el ID del avatar") {
+			return nil
+		}
+		piece := ""
+		if len(args) > 1 {
+			piece = args[1]
+		}
+		if err := c.RetryPiece(args[0], piece); err != nil {
+			m.setFlash(err.Error())
+		} else if piece == "" {
+			m.setFlash("Reintentando las piezas fallidas en segundo plano")
+		} else {
+			m.setFlash("Repitiendo " + piece + " en segundo plano")
+		}
+	case "completar", "complete":
+		if !need("el ID del avatar") {
+			return nil
+		}
+		if err := c.CompleteForEditing(args[0]); err != nil {
+			m.setFlash(err.Error())
+		} else {
+			m.setFlash("Generando los clips para editar vídeo (croma y con transparencia) en segundo plano")
 		}
 	case "borrar", "delete":
 		if !need("el ID del avatar") {

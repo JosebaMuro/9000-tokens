@@ -12,6 +12,9 @@ modificar, estos programas con sus propias licencias:
 | FreeLLMAPI y sus dependencias npm | MIT (FreeLLMAPI) | https://github.com/tashfeenahmed/freellmapi |
 | whisper.cpp (whisper-cli) y el modelo Whisper base q5_1, para la voz local | MIT (whisper.cpp y los pesos de Whisper de OpenAI) | https://github.com/ggml-org/whisper.cpp |
 | sherpa-onnx 1.13.8 (sherpa-onnx-offline-tts) y ONNX Runtime | Apache 2.0 (sherpa-onnx), MIT (ONNX Runtime) | https://github.com/k2-fsa/sherpa-onnx |
+| llama.cpp (llama-server), para el chat con IA local | MIT | https://github.com/ggml-org/llama.cpp |
+| stable-diffusion.cpp (sd-server), para las imágenes con IA local | MIT | https://github.com/leejet/stable-diffusion.cpp |
+| Modelos que se descargan al usarlos: Qwen2.5 0.5B y 1.5B Instruct (GGUF), SD-Turbo (GGUF) y TAESD | Apache 2.0 (Qwen2.5), Stability AI Community License (SD-Turbo), MIT (TAESD) | https://huggingface.co/Qwen · https://huggingface.co/stabilityai/sd-turbo · https://huggingface.co/madebyollin/taesd |
 | Voz Piper es_ES davefx (medium) | datos CC0; modelo de https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium | https://github.com/rhasspy/piper |
 | Datos de espeak-ng para el español (fonemas de la voz Piper) | GPL 3.0 o posterior; código fuente en https://github.com/espeak-ng/espeak-ng | https://github.com/espeak-ng/espeak-ng |
 

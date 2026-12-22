@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -13,9 +11,7 @@ import (
 	"image/gif"
 	_ "image/jpeg"
 	"image/png"
-	"io"
 	"math"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,6 +39,8 @@ type AvatarCreateOpts struct {
 	Format string
 	// Progress recibe mensajes de lo que se está haciendo.
 	Progress func(string)
+	// Background: volver en cuanto existe la imagen fija (avatar_flow.go).
+	Background bool
 }
 
 func decodeImage(b []byte) (image.Image, error) {
@@ -503,63 +501,58 @@ func renderMotion(base *image.RGBA, m motion, size, fps int, bg, accent color.RG
 }
 
 // CreateAvatarFromImage crea un avatar animado (paquete Muse) desde una imagen.
+// Espera a las piezas principales (clips de los estados, poses de IA si se
+// piden y modelo 3D); las variantes (alpha, modo oscuro, croma, rgba) siguen
+// en segundo plano (avatar_flow.go). Con o.Background vuelve en cuanto existe
+// la imagen fija y lo demás se genera en segundo plano.
 func (c *Core) CreateAvatarFromImage(ctx context.Context, img []byte, o AvatarCreateOpts) (*Avatar, []string, error) {
 	src, err := decodeImage(img)
 	if err != nil {
 		return nil, nil, err
 	}
-	name := strings.TrimSpace(o.Name)
-	if name == "" {
-		name = "Mi avatar"
-	}
 	var notes []string
 	if o.AI && strings.TrimSpace(o.Style) != "" {
-		if err := c.ensureFreeLLMAPI(ctx, o.Progress); err != nil {
-			return nil, nil, err
-		}
 		o.say("La IA está redibujando la imagen en el estilo pedido…")
-		if s, err := c.aiEditImage(ctx, img, "Redraw this exact character as an avatar portrait in this style: "+o.Style+". Keep the identity, centered, head and shoulders, plain simple background."); err != nil {
+		if s, err := c.aiEditImage(ctx, img, "Redraw this exact character as an avatar portrait in this style: "+o.Style+". Keep the identity, centered, head and shoulders, plain simple background.", o.Progress); err != nil {
 			notes = append(notes, "Estilo con IA: "+err.Error()+" (uso la imagen original)")
 		} else {
 			src = s
 		}
 	}
-	if err := os.MkdirAll(avatarsDir(), 0o755); err != nil {
+	if _, _, _, _, err := clipSetup(o.Format); err != nil {
 		return nil, nil, err
 	}
-	a := &Avatar{ID: newAvatarID(name), Name: short(name, 60), States: map[string]string{}, Source: "creado en local (sin IA)", Created: time.Now()}
-	if o.AI {
-		a.Source = "creado con poses de IA (FreeLLMAPI)"
-	}
-	dir := filepath.Join(avatarsDir(), a.ID)
-	if err := os.MkdirAll(filepath.Join(dir, "animations"), 0o755); err != nil {
-		return nil, nil, err
-	}
-	ok := false
-	defer func() {
-		if !ok {
-			_ = os.RemoveAll(dir)
-		}
-	}()
-	if err := writePNG(filepath.Join(dir, "avatar.png"), squareBase(src, 720)); err != nil {
-		return nil, nil, err
-	}
-	a.Still = "avatar.png"
-	n, err := c.animateStates(ctx, a, src, clipStates, o)
-	notes = append(notes, n...)
+	a, err := c.newAvatarBase(src, o)
 	if err != nil {
 		return nil, nil, err
 	}
-	o.say("Creando el modelo 3D (GLB)…")
-	saveOriginal(a, src)
-	if err := makeAvatarModel(a, src); err != nil {
-		notes = append(notes, "Modelo 3D: "+err.Error())
+	if !o.Background {
+		main := func(id string) bool { return !isVariantPiece(id) }
+		if err := c.runPieces(ctx, a.ID, o, main); err != nil {
+			_ = DeleteAvatar(a.ID)
+			return nil, nil, err
+		}
+		if a, err = LoadAvatar(a.ID); err != nil {
+			return nil, nil, err
+		}
+		for _, p := range a.Pieces {
+			if p.Status == pieceFailed && !isVariantPiece(p.ID) {
+				notes = append(notes, p.Label+": "+p.Error)
+			}
+		}
+		if a.Clip("idle", false) == "" {
+			_ = DeleteAvatar(a.ID)
+			return nil, notes, errors.New("no se pudo animar la imagen: " + strings.Join(notes, "; "))
+		}
 	}
-	if err := a.save(); err != nil {
-		return nil, nil, err
-	}
-	ok = true
+	c.StartPieces(a.ID, o)
 	return a, notes, nil
+}
+
+// isVariantPiece: piezas derivadas (alpha, modo oscuro, croma, rgba).
+func isVariantPiece(id string) bool {
+	k, _, _ := strings.Cut(id, ":")
+	return k == "image" || k == "dark" || k == "keyed" || k == "rgba"
 }
 
 func (o AvatarCreateOpts) say(s string) {
@@ -586,13 +579,10 @@ func (c *Core) animateStates(ctx context.Context, a *Avatar, src image.Image, st
 				continue
 			}
 			if srcPNG == nil {
-				if err := c.ensureFreeLLMAPI(ctx, o.Progress); err != nil {
-					return nil, err
-				}
 				srcPNG, _ = pngBytes(squareBase(src, 768))
 			}
 			o.say("La IA está creando la pose «" + avatarStateLabel[st] + "»…")
-			p, err := c.aiEditImage(ctx, srcPNG, prompt+noEffects)
+			p, err := c.aiEditImage(ctx, srcPNG, prompt+noEffects, o.Progress)
 			if err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
@@ -693,7 +683,29 @@ func (c *Core) ReanimateAvatar(ctx context.Context, id string, states []string, 
 	if err != nil {
 		return nil, err
 	}
-	return notes, a.save()
+	// Las variantes de esos estados (modo oscuro, croma, rgba) se rehacen
+	// en segundo plano con la animación nueva.
+	if len(a.Pieces) == 0 {
+		a.Pieces = planForExisting(a)
+	}
+	for _, st := range states {
+		for _, v := range []string{"clip", "dark", "keyed", "rgba"} {
+			if p := a.piece(v + ":" + st); p != nil {
+				if v == "clip" {
+					p.Status, p.File, p.Error = pieceReady, a.States[st], ""
+				} else {
+					p.Status, p.Tries, p.Error = pieceWaiting, 0, ""
+				}
+			}
+		}
+	}
+	unlock := lockAvatar(a.ID)
+	err = a.save()
+	unlock()
+	if err == nil {
+		c.StartPieces(a.ID, AvatarCreateOpts{Format: o.Format})
+	}
+	return notes, err
 }
 
 // SetAvatarClip pone un archivo propio como clip de un estado (dark = variante oscura).
@@ -880,47 +892,10 @@ func pngBytes(img image.Image) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// aiEditImage pide a FreeLLMAPI una variación de la imagen (edición por
-// /images/generations con el campo image, que FreeLLMAPI acepta en base64).
-func (c *Core) aiEditImage(ctx context.Context, img []byte, prompt string) (image.Image, error) {
-	// Las imágenes grandes se reducen para no pasar del límite de la petición.
-	if len(img) > 3<<20 {
-		if im, err := decodeImage(img); err == nil {
-			img, _ = pngBytes(squareBase(im, 768))
-		}
-	}
-	base, key := c.endpoint()
-	mt := http.DetectContentType(img)
-	body, _ := json.Marshal(map[string]any{"prompt": prompt, "n": 1, "image": "data:" + mt + ";base64," + base64.StdEncoding.EncodeToString(img), "response_format": "b64_json"})
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", base+"/images/generations", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
-	resp, err := httpc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, apiError(resp.StatusCode, data)
-	}
-	var r struct {
-		Data []struct {
-			URL     string `json:"url"`
-			B64JSON string `json:"b64_json"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(data, &r); err != nil || len(r.Data) == 0 {
-		return nil, fmt.Errorf("respuesta no válida: %s", short(string(data), 200))
-	}
-	b, _, err := fetchImage(ctx, r.Data[0].URL, r.Data[0].B64JSON)
+// aiEditImage pide al motor de imágenes elegido (FreeLLMAPI o la IA local,
+// ia_local.go) una variación de la imagen.
+func (c *Core) aiEditImage(ctx context.Context, img []byte, prompt string, say func(string)) (image.Image, error) {
+	b, err := c.aiImage(ctx, img, prompt, say)
 	if err != nil {
 		return nil, err
 	}

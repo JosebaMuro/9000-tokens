@@ -389,6 +389,7 @@ type model struct {
 
 	// Avatar animado
 	avCache   *Avatar
+	avCands   string // últimas candidatas de /avatar opciones
 	avBig     bool
 	avFrame   int
 	avTicking bool
@@ -612,6 +613,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.setFlash(msg.text)
 			m.avCache, m.avStart = nil, time.Now()
+			if msg.cands != "" {
+				m.avCands = msg.cands
+			}
 		}
 		return m, m.avTickCmd()
 

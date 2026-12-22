@@ -17,8 +17,9 @@ permissions:
   contents: write
 
 jobs:
-  # whisper-cli para Android (voz local): se compila con el NDK, que solo
-  # existe para x86-64; el paquete de Termux se monta en un runner ARM.
+  # whisper-cli (voz local) y llama-server/sd-server (IA local) para Android:
+  # se compilan con el NDK, que solo existe para x86-64; el paquete de Termux
+  # se monta en un runner ARM.
   whisper-android:
     runs-on: ubuntu-24.04
     steps:
@@ -27,10 +28,14 @@ jobs:
         run: |
           VOZ_SOLO_WHISPER=1 bash scripts/build-voz.sh termux-arm64 "$RUNNER_TEMP/voz"
           mkdir -p out && cp "$RUNNER_TEMP/voz/bin/whisper-cli" out/
+      - name: Compilar la IA local (Android arm64)
+        run: |
+          bash scripts/build-ia-local.sh termux-arm64 "$RUNNER_TEMP/ia"
+          mkdir -p out/ia && cp "$RUNNER_TEMP/ia/bin/llama-server" "$RUNNER_TEMP/ia/bin/sd-server" out/ia/
       - uses: actions/upload-artifact@v4
         with:
           name: whisper-android
-          path: out/whisper-cli
+          path: out/
           retention-days: 3
 
   build:
@@ -73,6 +78,7 @@ jobs:
         run: |
           git config --global core.longpaths true
           if [ -f whisper-android/whisper-cli ]; then export WHISPER_CLI="$PWD/whisper-android/whisper-cli"; fi
+          if [ -d whisper-android/ia ]; then export IA_LOCAL_BIN="$PWD/whisper-android/ia"; fi
           WORK="${RUNNER_TEMP}/work" scripts/build-pack.sh "${{ matrix.target }}" dist
       - name: Probar el binario completo
         if: matrix.target != 'termux-arm64'
@@ -202,7 +208,9 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Quitar archivos de prueba
-        run: rm -f dist/*.png dist/*.txt dist/*.xml dist/whisper-cli && cp docs/*.md dist/
+        # Los motores de Android (whisper-cli, ia/) ya van dentro del APK y del
+        # binario de Termux: no se publican sueltos.
+        run: rm -rf dist/*.png dist/*.txt dist/*.xml dist/whisper-cli dist/ia && cp docs/*.md dist/
       - name: Código fuente de las dos apps
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}

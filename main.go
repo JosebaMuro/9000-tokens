@@ -16,7 +16,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 )
 
-var version = "1.15.0"
+var version = "1.16.0"
 
 const usage = `Infinito %s: chat de IA gratis con FreeLLMAPI, con interfaz gráfica
 (GUI) y de terminal (TUI). Todo va dentro de este binario, sin internet.
@@ -35,6 +35,7 @@ Uso:
   infinito tareas lista    enseña las tareas programadas
   infinito tarea ID        ejecuta ya una tarea y enseña el resultado
   infinito voz             voz local: decir, escuchar, grabar (ver infinito voz help)
+  infinito ia              IA local para chat e imágenes: estado, descargar modelos, alternar con FreeLLMAPI
   infinito config          muestra dónde está el archivo de configuración
   infinito version         muestra la versión
 
@@ -113,6 +114,8 @@ func main() {
 		os.Exit(runGitLite(args[1:], os.Stdout, os.Stderr))
 	case "voz", "voice":
 		runVoice(cfg, args[1:])
+	case "ia", "ia-local", "local":
+		runIALocal(cfg, args[1:])
 	case "config":
 		fmt.Println(cfg.path)
 	case "version", "v":

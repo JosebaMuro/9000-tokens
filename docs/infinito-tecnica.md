@@ -187,6 +187,38 @@ mapas, tipos, documentación y el código de SQLite ya compilado: FreeLLMAPI
 pasa de ~231 MB a ~49 MB instalado. También se quitan `libtcl`/`libtk` de
 Python y el binario de pruebas `infinito.test` que estaba en el repositorio.
 
+## 11. IA local (1.16.0)
+
+- **Motores** (`ia_local.go`): llama.cpp `llama-server` (chat) y
+  stable-diffusion.cpp `sd-server` (imágenes), los dos con la API de OpenAI,
+  así que el resto de Infinito los usa como a FreeLLMAPI. Se arrancan al
+  pedirlos, en un puerto libre de 127.0.0.1, con el modelo elegido
+  (`-c 8192 --jinja` en llama-server; SD-Turbo con `--steps 1 --cfg-scale 1
+  --seed -1 --taesd`), y se cierran al salir (`AppManager.StopAll`).
+- **Ajustes** (`config.json`): `ia_chat` e `ia_imagen` (`""` = FreeLLMAPI,
+  `"local"`), `ia_local_modelo_chat`, `ia_local_modelo_imagen`,
+  `ia_local_url` y `ia_local_url_modelo` (servidor propio). `Core.backend`
+  devuelve base, clave, modelo y etiqueta «IA local · …»; `aiImage` usa
+  `/images/edits` (multipart) para imágenes con referencia en los motores
+  locales.
+- **Modelos** (catálogo `localModels`): Qwen2.5 0.5B/1.5B Instruct Q4_K_M
+  (Apache-2.0), SD-Turbo q8_0 GGUF y TAESD (MIT, decodifica en ~4 s en vez de
+  ~40 s). Revisión de Hugging Face fija y SHA-256 comprobado; descarga en
+  `<config>/ia-local/modelos` con reanudación (`.part` + Range). En el móvil
+  el modelo de chat predeterminado es el de 0,5B.
+- **Chat local**: `agent.go`/`auto_agent.go` dan al modelo solo
+  `localAgentTools` (8 herramientas, ~1 000 tokens en vez de ~10 000).
+- **Paquete**: `scripts/build-ia-local.sh <destino> pack/runtime/ia-local`
+  compila los dos servidores del código de los sdist de PyPI
+  `llama-cpp-python` 0.3.38 y `stable-diffusion-cpp-python` 0.4.7 (SHA-256
+  fijos; sin interfaz web; estáticos, AVX2 en x86-64, CRT estático en
+  Windows). Android: el job `whisper-android` los compila con el NDK
+  (armv8-a, páginas de 16 KB) y Termux los recoge en `IA_LOCAL_BIN`.
+  `smoke-test.sh` descarga Qwen2.5 0.5B y le pregunta con `infinito ia probar`.
+- **Medidas** (PC de pruebas, 4 núcleos, sin GPU): chat 0.5B, primera
+  respuesta en ~0,6 s; una imagen de 512×512 en ~15 s; cuatro opciones de
+  avatar con referencia en ~1 min 25 s.
+
 ## Código fuente en la release
 
 Cada release adjunta el código fuente de las dos apps, generado con

@@ -104,6 +104,31 @@ lo que dices y una voz Piper en español lee las respuestas.
 
 Guía completa: `guias/10-voz-local.md`.
 
+### IA local: chat e imágenes sin internet (1.16.0)
+
+En **Ajustes → IA local** eliges, por separado para el **chat** y para las
+**imágenes**, si responde FreeLLMAPI o un modelo que funciona **en tu
+equipo**, sin internet ni cuentas:
+
+| Modelo | Para | Descarga | Memoria |
+| --- | --- | --- | --- |
+| Qwen2.5 1.5B | chat (predeterminado en el PC) | 1,1 GB | unos 2 GB |
+| Qwen2.5 0.5B | chat (predeterminado en el móvil) | 0,5 GB | menos de 1 GB |
+| SD-Turbo + TAESD | imágenes, opciones de avatar y poses | 2 GB | unos 3 GB |
+
+- Pulsa **Descargar** una vez (se puede cancelar y sigue donde lo dejó).
+- Con el chat local, la IA tiene las herramientas básicas de su ordenador
+  (comandos, archivos, buscar y leer webs): un modelo pequeño no puede con
+  las 50 de FreeLLMAPI. Para tareas largas o difíciles, FreeLLMAPI responde
+  mejor.
+- **Servidor local propio**: si ya usas Ollama, LM Studio o LocalAI, pon su
+  dirección (por ejemplo `http://127.0.0.1:11434/v1`) y el modelo.
+- En la TUI: `/ia` (estado), `/ia chat local`, `/ia imagen local`,
+  `/ia descargar qwen2.5-0.5b`. En la terminal: `infinito ia …` e
+  `infinito ia probar`.
+
+Guía completa: `guias/11-ia-local.md`.
+
 ## 5. Dónde se guarda todo
 
 | Qué | Dónde |
@@ -113,6 +138,7 @@ Guía completa: `guias/10-voz-local.md`.
 | Configuración, avatares, tareas | `infinito config` dice la ruta (`~/.config/infinito`, `%AppData%\infinito`) |
 | FreeLLMAPI y Node.js | `~/.infinito` (`%LOCALAPPDATA%\infinito`) |
 | Voz local (Whisper, Piper) | `~/.infinito/runtime/voz`; tus modelos, en `voz/` de la configuración |
+| IA local | motores en `~/.infinito/runtime/ia-local`; modelos descargados en `ia-local/modelos` de la configuración |
 
 ## 6. Problemas frecuentes
 
