@@ -1,5 +1,21 @@
 Infinito: chat de IA gratis con FreeLLMAPI, con interfaz gráfica (GUI) y de terminal (TUI), que se instala sin internet.
 
+Novedades de la 1.17.0.a: **FreeLLMAPI actualizado** (de la 0.16.81 del 22 de
+diciembre a la 0.16.94 del 1 de enero). Infinito funciona igual.
+
+- **Más proveedores**: NagaAI, Gonka Broker, Mixlayer, ModelScope
+  International, CLōD, Gradium (voz) y Pinecone. Se quitan los que han cerrado
+  (Logfare y Onomeo).
+- **Búsqueda web**: SerpApi y Context.dev (este último sin clave), y se puede
+  elegir el orden de los buscadores.
+- **Claves**: límites diarios y de peticiones por clave desde el panel, y
+  Hugging Face comprueba las claves de verdad.
+- **Reparto entre modelos**: prueba al final las claves sin cuota, niveles de
+  prioridad en los perfiles y errores más claros cuando un proveedor rechaza
+  la cuenta.
+- **Versiones**: Infinito **1.17.0.a**. Infinito Avatares no cambia, **1.16.0.a**,
+  y se adjunta con el mismo FreeLLMAPI nuevo.
+
 Novedades de la 1.17.0: **el avatar en grande junto al chat** y **un visor de
 archivos y carpetas** al otro lado, para ver lo que crea la IA sin descargarlo.
 
